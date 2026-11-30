@@ -1,0 +1,76 @@
+# Riverside Coffee Co. demo data platform
+
+A small, working data platform for a made-up Louisville coffee chain, built to demonstrate a
+modern stack end to end: fake point-of-sale data, loaded into Snowflake, modeled with dbt, and
+served to an AI chatbot through an MCP server, a web app, and HTML reports.
+
+It goes with [louisvilledataguy.com](https://louisvilledataguy.com), and in particular the deep
+dive on [building modern data infrastructure](https://louisvilledataguy.com/blog/modern-data-infrastructure/).
+
+**All data in this project is fake.** Names, emails, and addresses are generated, and emails
+use the reserved `example.com` domain.
+
+## How it fits together
+
+```
+generator/generate_data.py   fake POS data, one file per day (16 stores, ~2M orders since June 2025)
+        |
+snowflake/load_raw.py        PUT + COPY INTO the RAW schema, as-is (ELT)
+        |
+dbt/                         RAW -> STAGING (clean, deduplicated views) -> MARTS (star schema)
+        |
+MARTS, read-only role        chatbot + MCP server, web app, HTML reports   (coming next)
+```
+
+### Models
+
+| Layer | Models |
+| --- | --- |
+| Staging | `stg_locations`, `stg_products`, `stg_customers`, `stg_orders`, `stg_order_items` |
+| Marts | `dim_date`, `dim_location`, `dim_product`, `dim_customer`, `fct_orders`, `fct_order_items` (incremental), `agg_daily_location_sales` |
+
+Tests cover keys, relationships, accepted values, source freshness, and a reconciliation test
+that checks the daily summary against the line items to the penny. Names and emails stop at
+staging; the marts only carry the customer id.
+
+### Built into the data, for analysis
+
+- A 6% menu price increase on March 1, 2026
+- Two new stores (Brownsboro, Nov 2025, and Valley Station, Apr 2026) that ramp up over a few months
+- Seasonal menus: cold drinks sell more in summer, hot drinks and oatmeal in winter
+- A Derby week bump at the Downtown stores
+- Weekday patterns, a morning rush, loyalty discounts, and a small share of refunds
+
+## Cost and safety controls
+
+- Warehouses are X-Small and suspend after 60 seconds idle.
+- A resource monitor suspends everything at 20 credits a month.
+- Three roles: `LOADER` (writes RAW), `TRANSFORMER` (dbt), `REPORTER` (read-only on MARTS).
+  Anything public-facing uses `REPORTER`.
+- Service users sign in with key pairs. There are no passwords in the project, and private
+  keys live outside the repo.
+
+## Running it
+
+Requires Python 3.12.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+
+# 1. Generate data (about 2 minutes)
+.venv\Scripts\python generator\generate_data.py
+
+# 2. One-time Snowflake setup: run snowflake\setup.sql as ACCOUNTADMIN, then
+.venv\Scripts\python snowflake\make_keys.py    # paste the printed statements into Snowsight
+copy .env.example .env                          # fill in SNOWFLAKE_ACCOUNT
+
+# 3. Load and build
+.venv\Scripts\python snowflake\load_raw.py
+cd dbt
+..\.venv\Scripts\dbt build
+..\.venv\Scripts\dbt source freshness
+```
+
+For a daily run, generate just yesterday (`--start` and `--end`), load, and `dbt build`. The
+loader only picks up new files and the fact tables build incrementally.

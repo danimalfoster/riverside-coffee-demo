@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: One row per calendar day, 2025 through 2028.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+
+  - name: dim_location
+    description: One row per store. A store's sales start on its opened_date.
+    columns:
+      - name: location_id
+        description: Store id. Joins to location_id on every fact table.
+        tests: [unique, not_null]
+      - name: location_name
+        description: Short store name, usually the street or neighborhood (for example "Frankfort Ave").
+      - name: region
+        description: Downtown, East End, or South End.
+      - name: has_drive_thru
+        description: True if the store has a drive-thru lane. Only these stores have drive_thru orders.
+
+  - name: dim_product
+    description: One row per menu item.
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+      - name: category
+        description: Brewed Coffee, Espresso, Cold Drinks, Tea, Bakery, or Breakfast.
+      - name: base_price
+        description: Current list price before the 6% increase on 2026-03-01 is applied. Use unit_price on fct_order_items for what was actually charged.
+
+  - name: dim_customer
+    description: One row per loyalty member, with no names or emails.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+      - name: loyalty_tier
+        description: Bean (entry), Roast, or Reserve (top tier).
+
+  - name: fct_order_items
+    description: One row per item sold. The most detailed sales table.
+    columns:
+      - name: order_item_id
+        tests: [unique, not_null]
+      - name: net_revenue
+        description: Quantity times unit price, minus discounts. Zero when the order was refunded.
+      - name: cost_of_goods
+        description: Quantity times the product's unit cost. Zero when the order was refunded.
+
+  - name: fct_orders
+    description: One row per order (ticket). Use this for order counts and average ticket.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: location_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('dim_location')
+                field: location_id
+      - name: customer_id
+        description: Loyalty member id. Null when the customer didn't use the loyalty program.
+      - name: net_revenue
+        description: Sum of net_revenue on the order's items. Zero for refunded orders.
+      - name: gross_profit
+        description: net_revenue minus cost_of_goods.
+
+  - name: agg_daily_location_sales
+    description: >
+      Daily totals per store. Start here for most questions about sales, orders, and average
+      ticket, because it is small and already summed. Average ticket is net revenue divided by
+      completed (not refunded) orders.
+    tests:
+      - unique_combination:
+          arguments:
+            columns: [order_date, location_id]
+    columns:
+      - name: order_date
+        tests: [not_null]

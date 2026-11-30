@@ -1,0 +1,4 @@
+dbt-core==1.12.7
+dbt-snowflake==1.12.5
+snowflake-connector-python>=3.12
+cryptography>=42

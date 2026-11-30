@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: stg_locations
+    description: Stores, with clean types.
+    columns:
+      - name: location_id
+        tests: [unique, not_null]
+      - name: region
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["Downtown", "East End", "South End"]
+
+  - name: stg_products
+    description: Menu items, with clean types.
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+
+  - name: stg_customers
+    description: Loyalty members. This is the only model with names and emails.
+    columns:
+      - name: customer_id
+        tests: [unique, not_null]
+
+  - name: stg_orders
+    description: Latest version of each order.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: location_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_locations')
+                field: location_id
+      - name: channel
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["in_store", "drive_thru", "mobile_app"]
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ["completed", "refunded"]
+
+  - name: stg_order_items
+    description: Latest version of each order item, with gross and net amounts.
+    columns:
+      - name: order_item_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: product_id
+        tests:
+          - relationships:
+              arguments:
+                to: ref('stg_products')
+                field: product_id

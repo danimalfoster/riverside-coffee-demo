@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw files from the Riverside Coffee Co. point-of-sale system, loaded as-is by snowflake/load_raw.py.
+    database: RIVERSIDE
+    schema: RAW
+    config:
+      loaded_at_field: _loaded_at
+      freshness:
+        warn_after: { count: 30, period: hour }
+        error_after: { count: 54, period: hour }
+    tables:
+      - name: locations
+        description: One row per store. Reloaded in full each run, so freshness isn't checked.
+        config: { freshness: null }
+      - name: products
+        description: One row per menu item.
+        config: { freshness: null }
+      - name: customers
+        description: Loyalty program members. All names and emails are fake.
+        config: { freshness: null }
+      - name: orders
+        description: One row per order (ticket). Loaded daily.
+      - name: order_items
+        description: One row per item on an order. Loaded daily.

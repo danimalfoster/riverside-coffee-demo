@@ -1,0 +1,15 @@
+# No secrets in this file. Connection details come from environment variables (see .env.example).
+# Sign-in uses a key pair, so there is no password anywhere in the project.
+riverside_coffee:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      role: TRANSFORMER
+      warehouse: TRANSFORM_WH
+      database: RIVERSIDE
+      schema: dev
+      threads: 4

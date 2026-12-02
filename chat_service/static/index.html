@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riverside Coffee Chat</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #fcfcfb; --surface-2: #f3f2ef; --border: #e2e1dc;
+    --text: #0b0b0b; --text-2: #52514e; --muted: #8a8984; --accent: #2a78d6;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --surface: #1a1a19; --surface-2: #242422; --border: #3a3a37;
+      --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8e88; --accent: #3987e5;
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface: #1a1a19; --surface-2: #242422; --border: #3a3a37;
+    --text: #f0efec; --text-2: #c3c2b7; --muted: #8f8e88; --accent: #3987e5;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #0ca30c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 140px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  .sub { color: var(--text-2); margin: 0 0 20px; font-size: 15px; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .suggestions button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .msg { margin: 16px 0; }
+  .msg.user { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; margin-left: 15%; }
+  .msg.bot p { margin: 0 0 10px; }
+  .msg.bot ul, .msg.bot ol { margin: 0 0 10px; padding-left: 22px; }
+  .msg.bot table { border-collapse: collapse; margin: 6px 0 12px; font-size: 14px; display: block; overflow-x: auto; }
+  .msg.bot th, .msg.bot td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; }
+  .msg.bot th { background: var(--surface-2); }
+  code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+  details.step { color: var(--muted); font-size: 14px; margin: 4px 0; }
+  details.step summary { cursor: pointer; }
+  details.step pre { background: var(--surface-2); color: var(--text-2); padding: 10px; border-radius: 8px;
+    overflow-x: auto; font-size: 13px; white-space: pre-wrap; }
+  .status { color: var(--muted); font-size: 14px; font-style: italic; }
+  .error { color: #b3261e; font-size: 15px; }
+  .chart { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 10px 0; }
+  .chart h3 { font-size: 15px; margin: 0 0 6px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart .grid { stroke: var(--border); } .chart .axis { fill: var(--muted); font-size: 11px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--text-2); margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+  form { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--border); }
+  form .inner { max-width: 760px; margin: 0 auto; padding: 12px 16px 16px; display: flex; gap: 8px; }
+  textarea { flex: 1; resize: none; font: inherit; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text); height: 48px; }
+  form button { border: 0; border-radius: 10px; padding: 0 18px; background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  form button:disabled { opacity: .5; cursor: default; }
+  .meta { max-width: 760px; margin: 0 auto; padding: 0 16px 10px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask the Riverside Coffee data</h1>
+  <p class="sub">A Claude agent answers from a Snowflake warehouse modeled with dbt, through a read-only role. Riverside Coffee Co. is made up and all of its data is fake.</p>
+  <div class="suggestions" id="suggestions">
+    <button>Which region has the highest average ticket?</button>
+    <button>How did the March 2026 price increase affect orders?</button>
+    <button>Show weekly revenue for the two newest stores since they opened</button>
+    <button>What sells best during the morning rush?</button>
+  </div>
+  <div id="log"></div>
+</main>
+<form id="form">
+  <div class="inner">
+    <textarea id="q" placeholder="Ask about sales, stores, products, or busy hours..." maxlength="500"></textarea>
+    <button id="send" type="submit">Ask</button>
+  </div>
+  <div class="meta" id="meta"></div>
+</form>
+<script>
+const API = window.RIVERSIDE_API || "";
+const logEl = document.getElementById("log"), q = document.getElementById("q"),
+      sendBtn = document.getElementById("send"), meta = document.getElementById("meta");
+let chatId = null, busy = false;
+
+function esc(s) { return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function inline(s) {
+  return esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+// Small Markdown subset: paragraphs, lists, pipe tables, bold, code.
+function markdown(text) {
+  const lines = text.split("\n"), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
+      const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
+      let html = "<table><thead><tr>" + cells(line).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        html += "<tr>" + cells(lines[i]).map(c => `<td>${c}</td>`).join("") + "</tr>"; i++;
+      }
+      out.push(html + "</tbody></table>"); i--; continue;
+    }
+    const li = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
+    if (li) {
+      const ordered = /^\s*\d+\./.test(line); let html = ordered ? "<ol>" : "<ul>";
+      while (i < lines.length && /^\s*(?:[-*]|\d+\.)\s+/.test(lines[i])) {
+        html += "<li>" + inline(lines[i].replace(/^\s*(?:[-*]|\d+\.)\s+/, "")) + "</li>"; i++;
+      }
+      out.push(html + (ordered ? "</ol>" : "</ul>")); i--; continue;
+    }
+    const h = line.match(/^#{1,4}\s+(.*)$/);
+    if (h) { out.push(`<p><strong>${inline(h[1])}</strong></p>`); continue; }
+    if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  return out.join("");
+}
+
+function fmt(v, kind) {
+  if (v === 0) return kind === "currency" ? "$0" : "0";
+  if (kind === "currency") return Math.abs(v) >= 1000 ? "$" + (v / 1000).toLocaleString(undefined, {maximumFractionDigits: 1}) + "K" : "$" + v.toFixed(2);
+  if (kind === "percent") return (v * 100).toFixed(1) + "%";
+  return Math.abs(v) >= 1000 ? (v / 1000).toLocaleString(undefined, {maximumFractionDigits: 1}) + "K" : v.toLocaleString();
+}
+function chartEl(c) {
+  const box = document.createElement("div"); box.className = "chart";
+  const series = c.has_series ? [...new Set(c.rows.map(r => r.series))] : [""];
+  const xs = [...new Set(c.rows.map(r => r.x))];
+  // Numbers sort as numbers; dates (YYYY-MM-DD) and names sort as text. Bars keep query order.
+  const numeric = xs.every(v => v !== "" && !isNaN(Number(v)));
+  if (c.type === "line") xs.sort(numeric ? (a, b) => Number(a) - Number(b) : undefined);
+  const W = 640, H = 260, L = 56, B = 30, T = 10, R = 8, pw = W - L - R, ph = H - B - T;
+  const vals = c.rows.map(r => r.y), max = Math.max(0, ...vals), min = Math.min(0, ...vals);
+  const span = (max - min) || 1, y = v => T + ph - (v - min) / span * ph;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.title)}">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = min + span * k / 4, yy = y(v);
+    svg += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="axis" x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v, c.y_format)}</text>`;
+  }
+  const every = Math.ceil(xs.length / 8);
+  if (c.type === "line") {
+    const x = i => L + (xs.length === 1 ? pw / 2 : i / (xs.length - 1) * pw);
+    series.forEach((s, si) => {
+      const pts = xs.map((xv, i) => { const r = c.rows.find(r => r.x === xv && (!c.has_series || r.series === s)); return r ? [x(i), y(r.y), r] : null; }).filter(Boolean);
+      svg += `<polyline fill="none" stroke="var(--s${si + 1})" stroke-width="2" points="${pts.map(p => p[0] + "," + p[1]).join(" ")}"/>`;
+      pts.forEach(p => svg += `<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="transparent"><title>${esc((s ? s + ", " : "") + p[2].x + ": " + fmt(p[2].y, c.y_format))}</title></circle>`);
+    });
+    xs.forEach((xv, i) => { if (i % every === 0 || i === xs.length - 1) svg += `<text class="axis" x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(xv.slice(0, 10))}</text>`; });
+  } else {
+    const slot = pw / xs.length, bw = slot * 0.7 / series.length;
+    xs.forEach((xv, i) => {
+      series.forEach((s, si) => {
+        const r = c.rows.find(r => r.x === xv && (!c.has_series || r.series === s)); if (!r) return;
+        const bx = L + i * slot + slot * 0.15 + si * bw, top = y(Math.max(0, r.y)), bottom = y(Math.min(0, r.y));
+        svg += `<rect x="${bx}" y="${top}" width="${Math.max(1, bw - 2)}" height="${Math.max(1, bottom - top)}" rx="3" fill="var(--s${si + 1})"><title>${esc((s ? s + ", " : "") + xv + ": " + fmt(r.y, c.y_format))}</title></rect>`;
+      });
+      if (i % every === 0) svg += `<text class="axis" x="${L + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${esc(xv.slice(0, 14))}</text>`;
+    });
+  }
+  svg += "</svg>";
+  const legend = c.has_series ? `<div class="legend">${series.map((s, i) => `<span><i style="background:var(--s${i + 1})"></i>${esc(s)}</span>`).join("")}</div>` : "";
+  box.innerHTML = `<h3>${esc(c.title)}</h3>${legend}${svg}`;
+  return box;
+}
+
+function add(cls, html) { const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html; logEl.appendChild(d); d.scrollIntoView({block: "end"}); return d; }
+
+async function ensureChat() {
+  if (chatId) return;
+  const r = await fetch(API + "/api/chats", {method: "POST"});
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.detail || "Couldn't start a chat.");
+  chatId = body.chat_id; meta.textContent = `${body.questions_left} questions left in this chat.`;
+}
+
+async function ask(text) {
+  if (busy || !text.trim()) return;
+  busy = true; sendBtn.disabled = true; q.value = "";
+  document.getElementById("suggestions").style.display = "none";
+  add("user", esc(text));
+  const bot = add("bot", '<div class="status">Starting a chat...</div>');
+  const status = bot.querySelector(".status");
+  const texts = {};  // event id -> element
+  try {
+    await ensureChat();
+    const r = await fetch(`${API}/api/chats/${chatId}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+    if (!r.ok) { const b = await r.json().catch(() => ({})); if (r.status === 404) chatId = null; throw new Error(b.detail || "Something went wrong."); }
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "", raw = {};
+    for (;;) {
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, cut); buf = buf.slice(cut + 2);
+        const ev = (chunk.match(/^event: (.*)$/m) || [])[1], data = JSON.parse((chunk.match(/^data: (.*)$/m) || [])[1] || "{}");
+        if (ev === "status") status.textContent = data.text;
+        else if (ev === "tool") {
+          status.textContent = data.label + "...";
+          if (data.sql) { const d = document.createElement("details"); d.className = "step"; d.innerHTML = `<summary>${esc(data.label)}</summary><pre>${esc(data.sql)}</pre>`; bot.insertBefore(d, status); }
+        } else if (ev === "text_delta" || ev === "text") {
+          if (!texts[data.id]) { texts[data.id] = document.createElement("div"); bot.insertBefore(texts[data.id], status); raw[data.id] = ""; }
+          raw[data.id] = ev === "text" ? data.text : raw[data.id] + data.text;
+          texts[data.id].innerHTML = markdown(raw[data.id]);
+        } else if (ev === "chart") bot.insertBefore(chartEl(data), status);
+        else if (ev === "error") { const e = document.createElement("p"); e.className = "error"; e.textContent = data.text; bot.insertBefore(e, status); }
+        else if (ev === "done") { status.remove(); meta.textContent = data.questions_left > 0 ? `${data.questions_left} questions left in this chat.` : "This chat is finished. Reload the page to start a new one."; if (data.questions_left <= 0) chatId = null; }
+        bot.scrollIntoView({block: "end"});
+      }
+    }
+  } catch (e) {
+    status.className = "error"; status.textContent = e.message;
+  } finally { busy = false; sendBtn.disabled = false; q.focus(); }
+}
+
+document.getElementById("form").addEventListener("submit", e => { e.preventDefault(); ask(q.value); });
+q.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q.value); } });
+document.querySelectorAll("#suggestions button").forEach(b => b.addEventListener("click", () => ask(b.textContent)));
+</script>
+</body>
+</html>

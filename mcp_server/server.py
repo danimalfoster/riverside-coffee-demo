@@ -90,8 +90,10 @@ def _connection() -> snowflake.connector.SnowflakeConnection:
     if _conn is not None and not _conn.is_closed():
         return _conn
     _load_env()
-    key_path = Path(os.environ["SNOWFLAKE_REPORTER_KEY_PATH"]).expanduser()
-    key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+    # Hosted services pass the key text itself; local runs point at the key file.
+    pem = os.environ.get("SNOWFLAKE_REPORTER_PRIVATE_KEY")
+    key_bytes = pem.encode() if pem else Path(os.environ["SNOWFLAKE_REPORTER_KEY_PATH"]).expanduser().read_bytes()
+    key = serialization.load_pem_private_key(key_bytes, password=None)
     _conn = snowflake.connector.connect(
         account=os.environ["SNOWFLAKE_ACCOUNT"],
         user=os.environ.get("SNOWFLAKE_REPORTER_USER", "RIVERSIDE_REPORTER"),
@@ -106,7 +108,7 @@ def _connection() -> snowflake.connector.SnowflakeConnection:
         schema=SCHEMA,
         session_parameters={
             "STATEMENT_TIMEOUT_IN_SECONDS": QUERY_TIMEOUT_SECONDS,
-            "QUERY_TAG": "riverside-mcp",
+            "QUERY_TAG": os.environ.get("RIVERSIDE_QUERY_TAG", "riverside-mcp"),
         },
     )
     return _conn

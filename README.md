@@ -24,6 +24,7 @@ mcp_server/server.py         read-only MCP server (REPORTER role) for Claude and
 app/streamlit_app.py         Streamlit dashboard (REPORTER role)
         |
 reports/build_report.py      weekly HTML report (REPORTER role), one self-contained file
+chat_service/                public chatbot: Claude agent (Managed Agents) + FastAPI, queries via REPORTER
 ```
 
 ### Models
@@ -115,6 +116,34 @@ follows the reader's light or dark setting and fits on a phone.
 ```
 
 Output goes to `reports/output/` (ignored by git), as a dated file and `weekly-report-latest.html`.
+
+## Public chatbot
+
+`chat_service/` is the service behind the chatbot on louisvilledataguy.com. A visitor's
+question goes to a FastAPI app, which passes it to a Claude agent (Sonnet 5.5) running on
+Anthropic's Managed Agents. When the agent needs data it calls a custom tool, and the app runs
+the query on Snowflake with the read-only REPORTER role (the same code as the MCP server). The
+Anthropic and Snowflake keys stay in the app; the agent's Python sandbox has no internet access
+and web search is off. Answers stream back to the page with the SQL that was run and, when it
+helps, a chart.
+
+| File | What it does |
+| --- | --- |
+| `agent_config.py` | Model, instructions, and tool definitions |
+| `setup_agent.py` | Creates or updates the agent and sandbox at Anthropic (run once, then after changes) |
+| `app.py` | Chat API with streaming answers and limits |
+| `tools.py` | Runs the agent's tool calls (`list_tables`, `describe_table`, `run_query`, `show_chart`) |
+| `static/index.html` | A plain test page for the chat |
+
+Limits, each adjustable with an environment variable: a dollar cap on every chat enforced by
+Anthropic (`CHAT_BUDGET_CENTS`, default 50), questions per chat (6), per visitor per day (10),
+and per day for the whole site (200). The Anthropic account's monthly spend limit sits behind
+them. In testing, a question cost about 2 to 4 cents.
+
+```powershell
+.venv\Scripts\python chat_service\setup_agent.py     # prints RIVERSIDE_AGENT_ID / RIVERSIDE_ENVIRONMENT_ID for .env
+.venv\Scripts\uvicorn chat_service.app:app --port 8000
+```
 
 ## Cost and safety controls
 

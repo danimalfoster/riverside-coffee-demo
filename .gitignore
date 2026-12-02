@@ -17,3 +17,6 @@ dbt/dbt_packages/
 dbt/logs/
 logs/
 .user.yml
+
+# HTML report output (rebuild with reports/build_report.py)
+reports/output/

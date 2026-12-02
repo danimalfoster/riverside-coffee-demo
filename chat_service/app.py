@@ -66,10 +66,19 @@ site_questions: dict[dt.date, int] = {}
 
 
 def client_ip(request: Request) -> str:
-    # Behind the host's proxy, the last X-Forwarded-For entry is the one the proxy added.
+    """The visitor's IP, for the per-visitor limit.
+
+    CLIENT_IP_HEADER names a header the host's edge sets and visitors can't override (for
+    example CF-Connecting-IP behind Cloudflare). Without it, use the first X-Forwarded-For entry.
+    A visitor could fake that one, but the site-wide cap and per-chat budget still hold.
+    """
+    if cfg.CLIENT_IP_HEADER:
+        value = request.headers.get(cfg.CLIENT_IP_HEADER)
+        if value:
+            return value.strip()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[-1].strip()
+        return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
 
 

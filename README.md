@@ -145,6 +145,8 @@ them. In testing, a question cost about 2 to 4 cents.
 .venv\Scripts\uvicorn chat_service.app:app --port 8000
 ```
 
+It's hosted on Render using `render.yaml`; see [docs/deploy-render.md](docs/deploy-render.md).
+
 ## Cost and safety controls
 
 - Warehouses are X-Small and suspend after 60 seconds idle.

@@ -34,6 +34,8 @@ MAX_QUESTION_CHARS = _int("MAX_QUESTION_CHARS", 500)
 TURN_TIMEOUT_SECONDS = _int("TURN_TIMEOUT_SECONDS", 180)
 CHAT_IDLE_MINUTES = _int("CHAT_IDLE_MINUTES", 30)
 
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip()
+
 ALLOWED_ORIGINS = [o.strip() for o in os.environ.get(
     "ALLOWED_ORIGINS", "https://louisvilledataguy.com,http://localhost:4321,http://localhost:8000"
 ).split(",") if o.strip()]

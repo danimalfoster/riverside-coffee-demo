@@ -17,3 +17,8 @@ models:
     marts:
       +schema: marts
       +materialized: table
+      # Copy model and column descriptions into Snowflake comments, so the MCP server
+      # and anyone using the REPORTER role can read them.
+      +persist_docs:
+        relation: true
+        columns: true

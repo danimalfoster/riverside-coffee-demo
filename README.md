@@ -19,7 +19,9 @@ snowflake/load_raw.py        PUT + COPY INTO the RAW schema, as-is (ELT)
         |
 dbt/                         RAW -> STAGING (clean, deduplicated views) -> MARTS (star schema)
         |
-MARTS, read-only role        chatbot + MCP server, web app, HTML reports   (coming next)
+mcp_server/server.py         read-only MCP server (REPORTER role) for Claude and other AI assistants
+        |
+MARTS, read-only role        web app, HTML reports   (coming next)
 ```
 
 ### Models
@@ -40,6 +42,38 @@ staging; the marts only carry the customer id.
 - Seasonal menus: cold drinks sell more in summer, hot drinks and oatmeal in winter
 - A Derby week bump at the Downtown stores
 - Weekday patterns, a morning rush, loyalty discounts, and a small share of refunds
+
+## MCP server
+
+`mcp_server/server.py` lets an AI assistant such as Claude answer questions about the data. It
+has four tools:
+
+| Tool | What it does |
+| --- | --- |
+| `about_the_data` | Business notes: stores, the price increase, seasonality, and how to compute average ticket |
+| `list_tables` | Reporting tables with descriptions and row counts |
+| `describe_table` | A table's columns, types, and descriptions (written in dbt, copied to Snowflake comments) |
+| `run_query` | One SELECT query, up to 1,000 rows, 30-second timeout |
+
+It signs in as `RIVERSIDE_REPORTER`, so Snowflake only lets it read the MARTS schema. The server
+also refuses anything that isn't a single SELECT, as a second layer.
+
+To use it in Claude Desktop, add this to `claude_desktop_config.json` (Settings, Developer, Edit
+Config), with your own paths:
+
+```json
+{
+  "mcpServers": {
+    "riverside-coffee": {
+      "command": "C:\\path\\to\\riverside-coffee-demo\\.venv\\Scripts\\python.exe",
+      "args": ["C:\\path\\to\\riverside-coffee-demo\\mcp_server\\server.py"]
+    }
+  }
+}
+```
+
+`mcp_server/smoke_test.py` starts the server and calls each tool, including queries it should
+refuse.
 
 ## Cost and safety controls
 

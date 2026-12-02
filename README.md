@@ -23,7 +23,7 @@ mcp_server/server.py         read-only MCP server (REPORTER role) for Claude and
         |
 app/streamlit_app.py         Streamlit dashboard (REPORTER role)
         |
-MARTS, read-only role        HTML reports   (coming next)
+reports/build_report.py      weekly HTML report (REPORTER role), one self-contained file
 ```
 
 ### Models
@@ -97,6 +97,24 @@ and region filter, headline numbers compared with the prior period, and four tab
 Locally it reads `.env`. When hosted, it reads `SNOWFLAKE_ACCOUNT` and
 `SNOWFLAKE_REPORTER_PRIVATE_KEY` (the key text) from Streamlit secrets. Results are cached for an
 hour, so most page views don't touch Snowflake.
+
+## Weekly HTML report
+
+`reports/build_report.py` builds a weekly sales report for the latest full week (Monday to
+Sunday) as a single HTML file, the kind of thing that gets emailed to store managers. It has
+headline numbers against last week and the same week last year, plain-English highlights worked
+out from the data, a 13-week revenue chart, and region, store, and category tables.
+
+The page has no JavaScript and loads nothing from outside: the chart is inline SVG and the
+styles are inline, so it works as an email attachment, from disk, or on any static host. It
+follows the reader's light or dark setting and fits on a phone.
+
+```powershell
+.venv\Scripts\python reports\build_report.py                    # latest full week
+.venv\Scripts\python reports\build_report.py --week 2026-11-16  # a specific week (a Monday)
+```
+
+Output goes to `reports/output/` (ignored by git), as a dated file and `weekly-report-latest.html`.
 
 ## Cost and safety controls
 

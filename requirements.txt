@@ -3,3 +3,4 @@ dbt-snowflake==1.12.5
 snowflake-connector-python>=3.12
 cryptography>=42
 mcp==2.3.0
+streamlit==1.68.0

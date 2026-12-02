@@ -21,7 +21,9 @@ dbt/                         RAW -> STAGING (clean, deduplicated views) -> MARTS
         |
 mcp_server/server.py         read-only MCP server (REPORTER role) for Claude and other AI assistants
         |
-MARTS, read-only role        web app, HTML reports   (coming next)
+app/streamlit_app.py         Streamlit dashboard (REPORTER role)
+        |
+MARTS, read-only role        HTML reports   (coming next)
 ```
 
 ### Models
@@ -74,6 +76,27 @@ Config), with your own paths:
 
 `mcp_server/smoke_test.py` starts the server and calls each tool, including queries it should
 refuse.
+
+## Web app
+
+`app/streamlit_app.py` is a Streamlit dashboard on the same read-only role. It has a date range
+and region filter, headline numbers compared with the prior period, and four tabs:
+
+- **Trends:** net revenue and average ticket by week or day, by region, with the March 2026
+  price increase marked
+- **Stores:** revenue per day open (fair to new stores), a store table, and ramp-up curves for
+  the two new stores
+- **Products:** monthly revenue by category across the full history (seasonality), and a
+  product table for the selected range
+- **Rush hour:** orders per store by day of week and hour
+
+```powershell
+.venv\Scripts\streamlit run app\streamlit_app.py
+```
+
+Locally it reads `.env`. When hosted, it reads `SNOWFLAKE_ACCOUNT` and
+`SNOWFLAKE_REPORTER_PRIVATE_KEY` (the key text) from Streamlit secrets. Results are cached for an
+hour, so most page views don't touch Snowflake.
 
 ## Cost and safety controls
 

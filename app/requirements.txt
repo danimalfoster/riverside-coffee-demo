@@ -1,0 +1,7 @@
+# Only what the dashboard needs. Streamlit Community Cloud uses this file because it sits next to
+# streamlit_app.py, so the hosted app skips dbt and the chat service packages in the root file.
+streamlit==1.68.0
+snowflake-connector-python>=3.12
+cryptography>=42
+pandas==3.1.2
+altair==6.3.0

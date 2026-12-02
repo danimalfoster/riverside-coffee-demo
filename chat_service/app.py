@@ -65,21 +65,26 @@ ip_questions: dict[tuple[dt.date, str], int] = {}
 site_questions: dict[dt.date, int] = {}
 
 
-def client_ip(request: Request) -> str:
-    """The visitor's IP, for the per-visitor limit.
+def client_ip_and_source(request: Request) -> tuple[str, str]:
+    """The visitor's IP for the per-visitor limit, and which header it came from.
 
-    CLIENT_IP_HEADER names a header the host's edge sets and visitors can't override (for
-    example CF-Connecting-IP behind Cloudflare). Without it, use the first X-Forwarded-For entry.
-    A visitor could fake that one, but the site-wide cap and per-chat budget still hold.
+    Render sits behind Cloudflare, which sets CF-Connecting-IP and refuses requests that try to
+    set it themselves, so visitors can't fake it. CLIENT_IP_HEADER overrides the choice. The
+    first X-Forwarded-For entry is the fallback; a visitor could fake that one, but the
+    site-wide cap and per-chat budget still hold.
     """
-    if cfg.CLIENT_IP_HEADER:
-        value = request.headers.get(cfg.CLIENT_IP_HEADER)
+    for header in filter(None, [cfg.CLIENT_IP_HEADER, "cf-connecting-ip"]):
+        value = request.headers.get(header)
         if value:
-            return value.strip()
+            return value.strip(), header.lower()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+        return forwarded.split(",")[0].strip(), "x-forwarded-for"
+    return (request.client.host if request.client else "unknown"), "socket"
+
+
+def client_ip(request: Request) -> str:
+    return client_ip_and_source(request)[0]
 
 
 def today() -> dt.date:
@@ -127,8 +132,10 @@ async def health() -> dict:
 
 @app.get("/api/limits")
 async def limits(request: Request) -> dict:
-    return {"questions_left_today": questions_left(client_ip(request)),
-            "questions_per_chat": cfg.QUESTIONS_PER_CHAT}
+    ip, source = client_ip_and_source(request)
+    return {"questions_left_today": questions_left(ip),
+            "questions_per_chat": cfg.QUESTIONS_PER_CHAT,
+            "visitor_id_from": source}
 
 
 @app.post("/api/chats")

@@ -78,3 +78,21 @@ models:
     columns:
       - name: order_date
         tests: [not_null]
+      - name: location_id
+        description: Store id. Join to dim_location for the store name and region.
+      - name: order_count
+        description: All orders that day, including refunded ones.
+      - name: completed_orders
+        description: Orders that were not refunded. Use this as the denominator for average ticket.
+      - name: refunded_orders
+        description: Orders that were refunded. Their revenue is zero.
+      - name: loyalty_orders
+        description: Orders where the customer used the loyalty program.
+      - name: items_sold
+        description: Total item quantity across all orders.
+      - name: net_revenue
+        description: Revenue after discounts, excluding refunded orders.
+      - name: gross_profit
+        description: net_revenue minus cost of goods.
+      - name: average_ticket
+        description: net_revenue divided by completed_orders. Do not average this column across days or stores; recompute it from the sums.

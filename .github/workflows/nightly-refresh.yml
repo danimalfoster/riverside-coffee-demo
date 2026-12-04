@@ -30,8 +30,6 @@ jobs:
     env:
       SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
       SNOWFLAKE_USER: RIVERSIDE_DBT
-      SNOWFLAKE_LOADER_KEY_PATH: ${{ runner.temp }}/keys/riverside_loader.p8
-      SNOWFLAKE_PRIVATE_KEY_PATH: ${{ runner.temp }}/keys/riverside_dbt.p8
       DBT_PROFILES_DIR: .
     steps:
       - uses: actions/checkout@v4
@@ -55,9 +53,14 @@ jobs:
             exit 1
           fi
           umask 077
-          mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$LOADER_KEY" > "$SNOWFLAKE_LOADER_KEY_PATH"
-          printf '%s\n' "$DBT_KEY" > "$SNOWFLAKE_PRIVATE_KEY_PATH"
+          keys="$RUNNER_TEMP/keys"
+          mkdir -p "$keys"
+          printf '%s\n' "$LOADER_KEY" > "$keys/riverside_loader.p8"
+          printf '%s\n' "$DBT_KEY" > "$keys/riverside_dbt.p8"
+          # The runner's temp folder is only known once the job is running, so the later
+          # steps get the key paths from here instead of from the job's env block.
+          echo "SNOWFLAKE_LOADER_KEY_PATH=$keys/riverside_loader.p8" >> "$GITHUB_ENV"
+          echo "SNOWFLAKE_PRIVATE_KEY_PATH=$keys/riverside_dbt.p8" >> "$GITHUB_ENV"
 
       - name: Generate the last 7 days
         run: |

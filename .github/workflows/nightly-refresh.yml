@@ -1,0 +1,77 @@
+# Adds yesterday's fake orders every night: generate, load into Snowflake's RAW schema, run dbt.
+#
+# It regenerates the last 7 days, not just yesterday, so a missed night catches up on its own.
+# Days that are already loaded are skipped: the generator makes the same rows for the same date,
+# PUT leaves files already in the stage alone, and COPY INTO skips files it has loaded before.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SNOWFLAKE_ACCOUNT              e.g. ORGNAME-ACCOUNTNAME
+#   SNOWFLAKE_LOADER_PRIVATE_KEY   contents of riverside_loader.p8 (LOADER role: writes RAW only)
+#   SNOWFLAKE_DBT_PRIVATE_KEY      contents of riverside_dbt.p8 (TRANSFORMER role: builds the models)
+
+name: Nightly data refresh
+
+on:
+  schedule:
+    - cron: "30 9 * * *"   # 09:30 UTC, about 4:30 or 5:30 a.m. in Louisville
+  workflow_dispatch:       # "Run workflow" button for a manual run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: RIVERSIDE_DBT
+      SNOWFLAKE_LOADER_KEY_PATH: ${{ runner.temp }}/keys/riverside_loader.p8
+      SNOWFLAKE_PRIVATE_KEY_PATH: ${{ runner.temp }}/keys/riverside_dbt.p8
+      DBT_PROFILES_DIR: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-refresh.txt
+
+      - name: Install
+        run: pip install -r requirements-refresh.txt
+
+      - name: Write keys
+        env:
+          LOADER_KEY: ${{ secrets.SNOWFLAKE_LOADER_PRIVATE_KEY }}
+          DBT_KEY: ${{ secrets.SNOWFLAKE_DBT_PRIVATE_KEY }}
+        run: |
+          if [ -z "$SNOWFLAKE_ACCOUNT" ] || [ -z "$LOADER_KEY" ] || [ -z "$DBT_KEY" ]; then
+            echo "::error::Missing a secret. See the list at the top of this workflow."
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$LOADER_KEY" > "$SNOWFLAKE_LOADER_KEY_PATH"
+          printf '%s\n' "$DBT_KEY" > "$SNOWFLAKE_PRIVATE_KEY_PATH"
+
+      - name: Generate the last 7 days
+        run: |
+          python generator/generate_data.py \
+            --start "$(date -u -d '7 days ago' +%F)" \
+            --end "$(date -u -d 'yesterday' +%F)"
+
+      - name: Load into RAW
+        run: python snowflake/load_raw.py
+
+      - name: dbt build
+        working-directory: dbt
+        run: dbt build
+
+      - name: Remove keys
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

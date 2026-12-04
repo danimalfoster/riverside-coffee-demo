@@ -117,6 +117,10 @@ follows the reader's light or dark setting and fits on a phone.
 
 Output goes to `reports/output/` (ignored by git), as a dated file and `weekly-report-latest.html`.
 
+The chat service also serves the report: `/report` is the latest full week and
+`/report/2026-11-16` is any earlier week, with links to the weeks before and after. It reads
+Snowflake at most once an hour, and every week's page renders from that cached data.
+
 ## Public chatbot
 
 `chat_service/` is the service behind the chatbot on louisvilledataguy.com. A visitor's

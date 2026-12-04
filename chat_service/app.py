@@ -4,6 +4,8 @@ A visitor's browser talks to this service; the service talks to a Claude agent (
 Agents) and runs the agent's data queries on Snowflake with the read-only REPORTER role. The
 Anthropic API key and the Snowflake key stay here.
 
+It also serves the weekly HTML report at /report (latest full week) and /report/YYYY-MM-DD.
+
 Limits, from tightest to broadest: a dollar cap on every chat (enforced by Anthropic),
 questions per chat, questions per visitor per day, and questions per day for the whole site.
 The Anthropic account's monthly spend limit is the backstop behind all of them.
@@ -27,12 +29,13 @@ from pathlib import Path
 import anthropic
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import settings as cfg  # noqa: E402
 from tools import run_tool, warm_up  # noqa: E402
+from reports import build_report as report  # noqa: E402  (tools puts the repo root on the path)
 
 log = logging.getLogger("riverside.chat")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -128,6 +131,69 @@ async def index() -> FileResponse:
 @app.get("/api/health")
 async def health() -> dict:
     return {"ok": True, "chats": len(chats)}
+
+
+# ------------------------------------------------------------------ weekly report
+
+REPORT_CACHE_SECONDS = 3600
+_report_data: tuple[float, object, object] | None = None
+_report_lock = asyncio.Lock()
+
+
+def _load_report_data():
+    conn = report.connect()
+    try:
+        return report.load(conn)
+    finally:
+        conn.close()
+
+
+async def report_data():
+    """The report's weekly numbers, fetched from Snowflake at most once an hour.
+
+    Every week's page renders from the same two small tables, so browsing old weeks or a burst
+    of visitors doesn't add Snowflake queries.
+    """
+    global _report_data
+    async with _report_lock:
+        if _report_data is None or time.monotonic() - _report_data[0] > REPORT_CACHE_SECONDS:
+            weekly, categories = await asyncio.to_thread(_load_report_data)
+            _report_data = (time.monotonic(), weekly, categories)
+        return _report_data[1], _report_data[2]
+
+
+def _report_problem(status: int, message: str) -> HTMLResponse:
+    page = (f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
+            f'<title>Weekly Sales Report</title><body style="font:16px system-ui;max-width:640px;margin:48px auto;padding:0 16px">'
+            f'<p>{message}</p><p><a href="/report">See the latest week</a></p>')
+    return HTMLResponse(page, status_code=status)
+
+
+async def report_page(week: dt.date | None) -> HTMLResponse:
+    try:
+        weekly, categories = await report_data()
+    except Exception as exc:
+        log.warning("report data failed: %s", exc)
+        return _report_problem(503, "The report can't reach the data right now. Please try again in a few minutes.")
+    try:
+        _, html = report.report_html(weekly, categories, week, link=lambda w: f"/report/{w}")
+    except report.ReportError as exc:
+        return _report_problem(404, str(exc))
+    return HTMLResponse(html, headers={"Cache-Control": "public, max-age=900"})
+
+
+@app.get("/report")
+async def latest_report() -> HTMLResponse:
+    return await report_page(None)
+
+
+@app.get("/report/{week}")
+async def weekly_report(week: str) -> HTMLResponse:
+    try:
+        monday = dt.date.fromisoformat(week)
+    except ValueError:
+        return _report_problem(404, "Report addresses look like /report/2026-11-16 (a Monday).")
+    return await report_page(monday)
 
 
 @app.get("/api/limits")

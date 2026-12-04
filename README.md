@@ -151,6 +151,23 @@ them. In testing, a question cost about 2 to 4 cents.
 
 It's hosted on Render using `render.yaml`; see [docs/deploy-render.md](docs/deploy-render.md).
 
+## Nightly refresh
+
+`.github/workflows/nightly-refresh.yml` runs every morning around 09:30 UTC on GitHub Actions. It
+generates the last 7 days of orders, loads them into RAW, and runs `dbt build`, so the chatbot,
+dashboard, and report always go through yesterday. Days that are already loaded are skipped (the
+generator makes the same rows for the same date, and COPY INTO skips files it has loaded), so a
+missed night catches up on its own. The customer list is pinned to the date the history was first
+generated, so it doesn't change from run to run.
+
+It needs three repository secrets: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_LOADER_PRIVATE_KEY` (the
+contents of `riverside_loader.p8`), and `SNOWFLAKE_DBT_PRIVATE_KEY` (the contents of
+`riverside_dbt.p8`). The reporting key never goes to GitHub. To run it by hand, open the
+**Actions** tab, pick **Nightly data refresh**, and choose **Run workflow**.
+
+GitHub pauses scheduled workflows in a repository with no activity for 60 days. If that happens,
+the Actions tab shows a button to turn it back on.
+
 ## Cost and safety controls
 
 - Warehouses are X-Small and suspend after 60 seconds idle.

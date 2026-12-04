@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data"
 HISTORY_START = date(2025, 6, 1)
 PRICE_INCREASE = date(2026, 3, 1)  # menu prices go up 6% on this date
+# The customer list is built as of this date, so every run (including the nightly one) produces
+# the same customers. It was the date the full history was first generated and loaded.
+CUSTOMER_LIST_DATE = date(2026, 11, 30)
 
 # ---------------------------------------------------------------- reference data
 
@@ -110,7 +113,7 @@ def build_products() -> list[dict]:
 
 def build_customers(rng: random.Random, locations: list[dict]) -> list[dict]:
     rows = []
-    span = (date.today() - HISTORY_START).days
+    span = (CUSTOMER_LIST_DATE - HISTORY_START).days
     for cid in range(1, N_CUSTOMERS + 1):
         first, last = rng.choice(FIRST), rng.choice(LAST)
         signup = date(2021, 1, 1) + timedelta(days=rng.randint(0, 1600 + span))
@@ -119,7 +122,7 @@ def build_customers(rng: random.Random, locations: list[dict]) -> list[dict]:
             "first_name": first,
             "last_name": last,
             "email": f"{first.lower()}.{last.lower()}{cid}@example.com",
-            "signup_date": min(signup, date.today()).isoformat(),
+            "signup_date": min(signup, CUSTOMER_LIST_DATE).isoformat(),
             "home_location_id": rng.choice(locations)["location_id"],
             "loyalty_tier": rng.choices(["Bean", "Roast", "Reserve"], [70, 24, 6])[0],
         })

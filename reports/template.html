@@ -73,6 +73,9 @@
   tr:last-child td { border-bottom: 0; }
   .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .share { display: inline-block; height: 8px; border-radius: 4px; background: var(--bar-current); vertical-align: middle; margin-right: 8px; }
+  nav.weeks { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; margin-bottom: 20px; }
+  nav.weeks a { color: var(--bar-current); text-decoration: none; }
+  nav.weeks a:hover { text-decoration: underline; }
   footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
   footer a { color: inherit; }
   @media (max-width: 640px) {
@@ -85,10 +88,16 @@
 </head>
 <body>
 <main>
+  {% if nav %}
+  <nav class="weeks" aria-label="Other weeks">
+    <span>{% if nav.prev %}<a href="{{ nav.prev }}">&larr; Week of {{ nav.prev_week | short }}</a>{% endif %}</span>
+    <span>{% if nav.next %}<a href="{{ nav.next }}">Week of {{ nav.next_week | short }} &rarr;</a>{% endif %}</span>
+  </nav>
+  {% endif %}
   <header>
     <div class="eyebrow">Riverside Coffee Co. · Weekly sales report</div>
     <h1>Week of {{ week | short }} to {{ week_end | day }}</h1>
-    <p>All 16 stores, Monday through Sunday. Compared with the week of {{ prior | short }}{% if has_ly %} and the same week last year (week of {{ last_year | day }}){% endif %}.</p>
+    <p>All {{ store_count }} stores, Monday through Sunday. Compared with the week of {{ prior | short }}{% if has_ly %} and the same week last year (week of {{ last_year | day }}){% endif %}.</p>
   </header>
 
   <section class="kpis" aria-label="Headline numbers">

@@ -8,6 +8,8 @@ hosted anywhere, or opened from disk.
 Usage:
     .venv\\Scripts\\python reports\\build_report.py              # latest full week (Mon-Sun)
     .venv\\Scripts\\python reports\\build_report.py --week 2026-11-16
+
+The chat service also serves it at /report, using load() and report_html() from here.
 """
 
 from __future__ import annotations
@@ -40,10 +42,16 @@ def _load_env() -> None:
                 os.environ.setdefault(key.strip(), value.strip())
 
 
+class ReportError(Exception):
+    """The requested week can't be reported on (not a Monday, or not a full week of data)."""
+
+
 def connect() -> snowflake.connector.SnowflakeConnection:
     _load_env()
-    key = serialization.load_pem_private_key(
-        Path(os.environ["SNOWFLAKE_REPORTER_KEY_PATH"]).expanduser().read_bytes(), password=None)
+    # Hosted services pass the key text itself; local runs point at the key file.
+    pem = os.environ.get("SNOWFLAKE_REPORTER_PRIVATE_KEY")
+    key_bytes = pem.encode() if pem else Path(os.environ["SNOWFLAKE_REPORTER_KEY_PATH"]).expanduser().read_bytes()
+    key = serialization.load_pem_private_key(key_bytes, password=None)
     return snowflake.connector.connect(
         account=os.environ["SNOWFLAKE_ACCOUNT"],
         user="RIVERSIDE_REPORTER",
@@ -85,7 +93,6 @@ def load(conn) -> tuple[pd.DataFrame, pd.DataFrame]:
                sum(i.net_revenue) as revenue
         from fct_order_items i
         join dim_product p using (product_id)
-        where i.order_date >= dateadd(week, -60, current_date)
         group by 1, 2
     """)
     for df in (weekly, categories):
@@ -117,11 +124,19 @@ def build(weekly: pd.DataFrame, categories: pd.DataFrame, week: dt.date) -> dict
     last_year = week - dt.timedelta(weeks=52)  # same weekday alignment
     full = weekly[weekly["days"] == 7]
     by_week = {w: g for w, g in weekly.groupby("week_start")}
-    if week not in by_week or by_week[week]["days"].min() < 7:
-        raise SystemExit(f"No full week of data starting {week}.")
+    if week.weekday() != 0:
+        raise ReportError(f"{week} isn't a Monday. Reports run Monday through Sunday.")
+    def is_full(w: dt.date) -> bool:
+        return w in by_week and by_week[w]["days"].min() == 7
+
+    if not is_full(week):
+        raise ReportError(f"There's no full week of data starting {week}.")
+    if not is_full(prior):
+        raise ReportError(f"The week of {week} is the first full week, so there's no week before it to compare with.")
 
     cur, pri = totals(by_week[week]), totals(by_week.get(prior, weekly.iloc[0:0]))
-    ly = totals(by_week[last_year]) if last_year in by_week else None
+    has_ly = is_full(last_year)  # a partial week a year ago would make the comparison meaningless
+    ly = totals(by_week[last_year]) if has_ly else None
     kpis = [
         {"label": "Net revenue", "value": f"${cur['revenue']:,.0f}",
          "wow": change(cur["revenue"], pri["revenue"]), "yoy": change(cur["revenue"], ly and ly["revenue"])},
@@ -143,7 +158,7 @@ def build(weekly: pd.DataFrame, categories: pd.DataFrame, week: dt.date) -> dict
         rows = []
         this = by_week[week].groupby(key)
         before = by_week.get(prior, weekly.iloc[0:0]).groupby(key)["revenue"].sum()
-        a_year = by_week[last_year].groupby(key)["revenue"].sum() if last_year in by_week else pd.Series(dtype=float)
+        a_year = by_week[last_year].groupby(key)["revenue"].sum() if has_ly else pd.Series(dtype=float)
         for name, g in this:
             t = totals(g)
             rows.append({
@@ -166,6 +181,7 @@ def build(weekly: pd.DataFrame, categories: pd.DataFrame, week: dt.date) -> dict
 
     return {
         "week": week, "week_end": week + dt.timedelta(days=6), "prior": prior, "last_year": last_year,
+        "store_count": len(by_week[week]),
         "has_ly": ly is not None, "kpis": kpis, "trend": trend, "trend_svg": bar_chart(trend),
         "regions": regions, "stores": stores, "categories": cats,
         "highlights": highlights(cur, pri, ly, stores, cats, week),
@@ -259,6 +275,37 @@ def render(context: dict) -> str:
     return env.get_template("template.html").render(**context)
 
 
+def full_weeks(weekly: pd.DataFrame) -> list[dt.date]:
+    """Mondays of every week where all open stores have seven days of data."""
+    full = set(weekly.groupby("week_start")["days"].min().loc[lambda s: s == 7].index)
+    # A report compares with the week before, so the first full week can't have one.
+    return sorted(w for w in full if w - dt.timedelta(weeks=1) in full)
+
+
+def report_html(weekly: pd.DataFrame, categories: pd.DataFrame, week: dt.date | None = None,
+                link=None) -> tuple[dt.date, str]:
+    """Render one week's report. week defaults to the latest full week.
+
+    link, if given, turns a Monday into a URL, which adds previous and next week links (the
+    hosted version uses this; the standalone file has none).
+    """
+    weeks = full_weeks(weekly)
+    if not weeks:
+        raise ReportError("There isn't a full week of data yet.")
+    week = week or weeks[-1]
+    context = build(weekly, categories, week)
+    context["generated"] = dt.datetime.now(dt.timezone.utc).strftime("%b %d, %Y at %H:%M UTC")
+    if link:
+        i = weeks.index(week)
+        prev_week = weeks[i - 1] if i > 0 else None
+        next_week = weeks[i + 1] if i + 1 < len(weeks) else None
+        context["nav"] = {
+            "prev": link(prev_week) if prev_week else None, "prev_week": prev_week,
+            "next": link(next_week) if next_week else None, "next_week": next_week,
+        }
+    return week, render(context)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--week", type=dt.date.fromisoformat, help="Monday of the week to report on")
@@ -270,13 +317,11 @@ def main() -> None:
     finally:
         conn.close()
 
-    full_weeks = sorted(weekly.groupby("week_start")["days"].min().loc[lambda s: s == 7].index)
-    week = args.week or full_weeks[-1]
-    context = build(weekly, categories, week)
-    context["generated"] = dt.datetime.now().strftime("%b %d, %Y at %I:%M %p").replace(" 0", " ")
-
+    try:
+        week, html = report_html(weekly, categories, args.week)
+    except ReportError as exc:
+        raise SystemExit(str(exc)) from exc
     OUTPUT.mkdir(exist_ok=True)
-    html = render(context)
     dated = OUTPUT / f"weekly-report-{week}.html"
     dated.write_text(html, encoding="utf-8")
     (OUTPUT / "weekly-report-latest.html").write_text(html, encoding="utf-8")

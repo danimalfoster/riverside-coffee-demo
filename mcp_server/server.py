@@ -123,17 +123,45 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def _fetch(sql: str, params: tuple = (), max_rows: int = MAX_ROWS) -> dict[str, Any]:
+def _reset_connection() -> None:
+    """Drop the saved connection so the next call signs in again."""
+    global _conn
+    if _conn is not None:
+        try:
+            _conn.close()
+        except Exception:
+            pass
+    _conn = None
+
+
+def _run(sql: str, params: tuple, max_rows: int) -> tuple[list[str], list]:
     cur = _connection().cursor()
     try:
         cur.execute(sql, params)
         columns = [c[0].lower() for c in cur.description]
-        rows = cur.fetchmany(max_rows + 1)
+        return columns, cur.fetchmany(max_rows + 1)
+    finally:
+        cur.close()
+
+
+def _fetch(sql: str, params: tuple = (), max_rows: int = MAX_ROWS) -> dict[str, Any]:
+    try:
+        try:
+            columns, rows = _run(sql, params, max_rows)
+        except (
+            snowflake.connector.errors.ReauthenticationRequest,
+            snowflake.connector.errors.OperationalError,
+        ):
+            # A long-running service outlives its Snowflake login (the session expires after
+            # hours idle). Sign in again and try once more instead of reporting it as a SQL error.
+            _reset_connection()
+            columns, rows = _run(sql, params, max_rows)
+    except snowflake.connector.errors.ReauthenticationRequest as exc:
+        _reset_connection()
+        raise ToolError("Snowflake sign-in failed. Try again in a minute.") from exc
     except snowflake.connector.errors.ProgrammingError as exc:
         # SQL mistakes and permission errors go back to the model so it can fix the query.
         raise ToolError(f"Snowflake error: {exc.msg}") from exc
-    finally:
-        cur.close()
     truncated = len(rows) > max_rows
     rows = rows[:max_rows]
     return {

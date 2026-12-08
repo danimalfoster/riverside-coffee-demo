@@ -1,24 +1,28 @@
 // The weekly stats video. Numbers come from public/week.json (built by build_data.py through the
-// MCP server); the words come from script.json (written by Claude, numbers only as {tokens}).
+// MCP server); the words come from script.json (written by Claude, numbers only as {tokens}); the
+// voiceover comes from public/audio (build_audio.py reads the same captions out loud).
 import React from 'react';
-import { AbsoluteFill, Easing, interpolate, Sequence, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Easing, Html5Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import script from '../script.json';
 import week from '../public/week.json';
+import audio from '../public/audio/audio.json';
 
 export const FPS = 30;
 
-const SCENES = [
-	{ id: 'title', seconds: 5 },
-	{ id: 'kpis', seconds: 10 },
-	{ id: 'trend', seconds: 8 },
-	{ id: 'stores', seconds: 11 },
-	{ id: 'categories', seconds: 10 },
-	{ id: 'rush', seconds: 8 },
-	{ id: 'outro', seconds: 6 },
-] as const;
-type SceneId = (typeof SCENES)[number]['id'];
+const SCENE_IDS = ['title', 'kpis', 'trend', 'stores', 'categories', 'rush', 'outro'] as const;
+type SceneId = (typeof SCENE_IDS)[number];
 
-export const TOTAL_FRAMES = SCENES.reduce((n, s) => n + s.seconds * FPS, 0);
+const LEAD = 12; // frames of quiet at the start of each scene, so the chart starts moving first
+const GAP = 12; // frames of quiet after each line
+
+// Each caption stays up as long as its voiceover clip, plus a short pause.
+const SCENES = SCENE_IDS.map((id) => {
+	const clips = audio.clips[id].map((c) => ({ file: c.file, frames: Math.ceil(c.seconds * FPS) + GAP }));
+	const tail = id === 'outro' ? FPS : 0; // hold the last card for a second
+	return { id, clips, frames: LEAD + clips.reduce((n, c) => n + c.frames, 0) + tail };
+});
+
+export const TOTAL_FRAMES = SCENES.reduce((n, s) => n + s.frames, 0);
 
 const C = {
 	bg: '#f6f3ee',
@@ -57,12 +61,17 @@ const Heading: React.FC<{ kicker: string; title: string }> = ({ kicker, title })
 	);
 };
 
-const Captions: React.FC<{ lines: string[]; frames: number }> = ({ lines, frames }) => {
-	const frame = useCurrentFrame();
-	const each = frames / lines.length;
-	const i = Math.min(lines.length - 1, Math.floor(frame / each));
-	const local = frame - i * each;
-	const opacity = interpolate(local, [0, 10, each - 8, each], [0, 1, 1, i === lines.length - 1 ? 1 : 0], {
+const Captions: React.FC<{ lines: string[]; frames: number[] }> = ({ lines, frames }) => {
+	const frame = useCurrentFrame() - LEAD;
+	let i = 0;
+	let start = 0;
+	while (i < lines.length - 1 && frame >= start + frames[i]) {
+		start += frames[i];
+		i += 1;
+	}
+	const each = frames[i];
+	const local = frame - start;
+	const opacity = interpolate(local, [0, 8, each - 6, each], [0, 1, 1, i === lines.length - 1 ? 1 : 0], {
 		extrapolateLeft: 'clamp',
 		extrapolateRight: 'clamp',
 	});
@@ -361,15 +370,24 @@ export const WeeklyStats = () => {
 	return (
 		<AbsoluteFill style={{ background: C.bg, fontFamily: FONT }}>
 			{SCENES.map((s) => {
-				const frames = s.seconds * FPS;
 				const View = VIEWS[s.id];
+				let clipFrom = LEAD;
 				const seq = (
-					<Sequence key={s.id} from={from} durationInFrames={frames}>
+					<Sequence key={s.id} from={from} durationInFrames={s.frames}>
 						<View />
-						<Captions lines={script.scenes[s.id]} frames={frames} />
+						<Captions lines={script.scenes[s.id]} frames={s.clips.map((c) => c.frames)} />
+						{s.clips.map((c) => {
+							const el = (
+								<Sequence key={c.file} from={clipFrom} durationInFrames={c.frames}>
+									<Html5Audio src={staticFile(c.file)} />
+								</Sequence>
+							);
+							clipFrom += c.frames;
+							return el;
+						})}
 					</Sequence>
 				);
-				from += frames;
+				from += s.frames;
 				return seq;
 			})}
 		</AbsoluteFill>

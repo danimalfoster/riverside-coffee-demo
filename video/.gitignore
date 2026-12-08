@@ -1,2 +1,4 @@
 node_modules/
 out/
+# Voiceover clips (rebuild with build_audio.py)
+public/audio/

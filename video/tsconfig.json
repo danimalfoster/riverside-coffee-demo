@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "script.json", "public/week.json"]
+  "include": ["src", "script.json", "public/week.json", "public/audio/audio.json"]
 }

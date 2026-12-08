@@ -170,7 +170,7 @@ the Actions tab shows a button to turn it back on.
 
 ## Weekly stats video
 
-`video/` makes a one-minute video of last week's key numbers, with captions and no voiceover.
+`video/` makes a video of about a minute on last week's key numbers, with captions and a voiceover.
 It's a prototype: for now it's run by hand, one week at a time.
 
 1. `video/build_data.py` pulls the week through the MCP server's `run_query` tool (the same
@@ -180,12 +180,17 @@ It's a prototype: for now it's run by hand, one week at a time.
    numbers: every number is a `{token}` that's filled in from `week.json`.
 3. `video/check_script.py` fails if a caption uses a token that doesn't exist, has a digit outside
    a token, or was written for a different week.
-4. Remotion (React for video) renders the scenes and captions to an MP4. Charts start at zero, and
-   the counters always land on the exact text from `week.json`.
+4. `video/build_audio.py` reads each checked caption out loud with Windows' free text-to-speech
+   voices and saves one clip per caption. Each clip's length sets how long its caption stays up.
+   The Windows voices sound robotic and only work on Windows; they're there to test the timing
+   until a hosted voice replaces them.
+5. Remotion (React for video) renders the scenes, captions, and voiceover to an MP4. Charts start
+   at zero, and the counters always land on the exact text from `week.json`.
 
 ```powershell
 .venv\Scripts\python video\build_data.py
 .venv\Scripts\python video\check_script.py
+.venv\Scripts\python video\build_audio.py
 cd video
 npm install
 npx remotion render src/index.ts WeeklyStats out/weekly.mp4

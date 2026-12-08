@@ -168,6 +168,32 @@ contents of `riverside_loader.p8`), and `SNOWFLAKE_DBT_PRIVATE_KEY` (the content
 GitHub pauses scheduled workflows in a repository with no activity for 60 days. If that happens,
 the Actions tab shows a button to turn it back on.
 
+## Weekly stats video
+
+`video/` makes a one-minute video of last week's key numbers, with captions and no voiceover.
+It's a prototype: for now it's run by hand, one week at a time.
+
+1. `video/build_data.py` pulls the week through the MCP server's `run_query` tool (the same
+   read-only code the chatbot uses) and writes `video/public/week.json`. It counts orders the same
+   way as the weekly HTML report, so the two always agree.
+2. Claude writes `video/script.json`, the captions for each scene. It isn't allowed to type
+   numbers: every number is a `{token}` that's filled in from `week.json`.
+3. `video/check_script.py` fails if a caption uses a token that doesn't exist, has a digit outside
+   a token, or was written for a different week.
+4. Remotion (React for video) renders the scenes and captions to an MP4. Charts start at zero, and
+   the counters always land on the exact text from `week.json`.
+
+```powershell
+.venv\Scripts\python video\build_data.py
+.venv\Scripts\python video\check_script.py
+cd video
+npm install
+npx remotion render src/index.ts WeeklyStats out/weekly.mp4
+```
+
+`npx remotion studio src/index.ts` opens a preview you can scrub through. Remotion is free for
+individuals; companies of four or more people need a license.
+
 ## Cost and safety controls
 
 - Warehouses are X-Small and suspend after 60 seconds idle.

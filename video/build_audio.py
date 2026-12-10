@@ -48,9 +48,41 @@ ABBREVIATIONS = {r"\bRd\b": "Road", r"\bAve\b": "Avenue", r"\bHwy\b": "Highway",
                  r"\bSt\b": "Street"}
 
 
+ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven",
+        "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+
+
+def words(n: int) -> str:
+    """31674 -> 'thirty-one thousand six hundred seventy-four'."""
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + ("-" + ONES[n % 10] if n % 10 else "")
+    if n < 1000:
+        return ONES[n // 100] + " hundred" + (" " + words(n % 100) if n % 100 else "")
+    for size, name in ((10**9, "billion"), (10**6, "million"), (1000, "thousand")):
+        if n >= size:
+            return words(n // size) + " " + name + (" " + words(n % size) if n % size else "")
+    raise ValueError(n)
+
+
+def _dollars(m: re.Match) -> str:
+    whole = int(m.group(1).replace(",", ""))
+    cents = int(m.group(2) or 0)
+    said = words(whole) + (" dollar" if whole == 1 else " dollars")
+    return said + (f" and {words(cents)} {'cent' if cents == 1 else 'cents'}" if cents else "")
+
+
 def speakable(text: str) -> str:
-    """Rewrite a caption so the speech engine says it the way a person would."""
-    text = re.sub(r"\$(\d+)K\b", r"\1 thousand dollars", text)          # $247K
+    """Rewrite a caption so the speech engine says it the way a person would.
+
+    Numbers with commas and dollar amounts are spelled out as words: left as digits, a voice can
+    read 29,330 as "twenty-nine, three thirty".
+    """
+    text = re.sub(r"\$(\d+)K\b", lambda m: words(int(m.group(1))) + " thousand dollars", text)  # $247K
+    text = re.sub(r"\$(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?", _dollars, text)                  # $247,099 / $7.86
+    text = re.sub(r"\b\d{1,3}(?:,\d{3})+\b", lambda m: words(int(m.group(0).replace(",", ""))), text)  # 31,674
     text = re.sub(r"\+(\d+(?:\.\d+)?)%", r"plus \1 percent", text)      # +0.4%
     text = re.sub(r"-(\d+(?:\.\d+)?)%", r"minus \1 percent", text)      # -9.5%
     text = re.sub(r"(\d+(?:\.\d+)?)%", r"\1 percent", text)             # 29%

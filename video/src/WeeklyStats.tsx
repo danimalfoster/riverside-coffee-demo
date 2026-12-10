@@ -24,6 +24,15 @@ const SCENES = SCENE_IDS.map((id) => {
 
 export const TOTAL_FRAMES = SCENES.reduce((n, s) => n + s.frames, 0);
 
+const MUSIC_VOLUME = 0.12; // quiet enough to sit under the voice
+const MUSIC_FADE = 2 * FPS;
+const musicVolume = (frame: number) =>
+	MUSIC_VOLUME *
+	interpolate(frame, [0, FPS, TOTAL_FRAMES - MUSIC_FADE, TOTAL_FRAMES], [0, 1, 1, 0], {
+		extrapolateLeft: 'clamp',
+		extrapolateRight: 'clamp',
+	});
+
 const C = {
 	bg: '#f6f3ee',
 	card: '#ffffff',
@@ -369,6 +378,7 @@ export const WeeklyStats = () => {
 	let from = 0;
 	return (
 		<AbsoluteFill style={{ background: C.bg, fontFamily: FONT }}>
+			{audio.music && <Html5Audio src={staticFile(audio.music)} volume={musicVolume} loop />}
 			{SCENES.map((s) => {
 				const View = VIEWS[s.id];
 				let clipFrom = LEAD;

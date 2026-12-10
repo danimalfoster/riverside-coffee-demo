@@ -180,12 +180,14 @@ It's a prototype: for now it's run by hand, one week at a time.
    numbers: every number is a `{token}` that's filled in from `week.json`.
 3. `video/check_script.py` fails if a caption uses a token that doesn't exist, has a digit outside
    a token, or was written for a different week.
-4. `video/build_audio.py` reads each checked caption out loud with Windows' free text-to-speech
-   voices and saves one clip per caption. Each clip's length sets how long its caption stays up.
-   The Windows voices sound robotic and only work on Windows; they're there to test the timing
-   until a hosted voice replaces them.
-5. Remotion (React for video) renders the scenes, captions, and voiceover to an MP4. Charts start
-   at zero, and the counters always land on the exact text from `week.json`.
+4. `video/build_audio.py` reads each checked caption out loud with a Google Cloud Chirp 3 HD voice
+   and saves one clip per caption. Each clip's length sets how long its caption stays up. A video
+   is about 800 characters, well inside Google's free tier. Setup is in
+   [docs/voiceover.md](docs/voiceover.md); Windows' built-in voices still work with
+   `--engine windows`.
+5. Remotion (React for video) renders the scenes, captions, voiceover, and a quiet Pixabay music
+   track to an MP4. Charts start at zero, and the counters always land on the exact text from
+   `week.json`.
 
 ```powershell
 .venv\Scripts\python video\build_data.py

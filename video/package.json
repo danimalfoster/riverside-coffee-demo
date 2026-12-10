@@ -1,0 +1,20 @@
+{
+  "name": "riverside-weekly-video",
+  "private": true,
+  "description": "Weekly stats video for Riverside Coffee Co. (fake data), rendered with Remotion.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts WeeklyStats out/weekly.mp4",
+    "still": "remotion still src/index.ts WeeklyStats out/still.png"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "7.0.2"
+  }
+}

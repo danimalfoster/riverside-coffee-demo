@@ -1,0 +1,352 @@
+{
+  "week_start": "2026-11-30",
+  "week_end": "2026-12-06",
+  "tokens": {
+    "week_label": "Nov 30 to Dec 6, 2026",
+    "revenue": "$247,099",
+    "revenue_short": "$247K",
+    "revenue_wow": "+0.4%",
+    "revenue_yoy": "+21.8%",
+    "orders": "31,674",
+    "orders_wow": "+0.7%",
+    "ticket": "$7.86",
+    "ticket_wow": "-0.3%",
+    "trend_weeks": "13",
+    "trend_start_revenue": "$236K",
+    "trend_start_label": "Sep 7",
+    "trend_high_revenue": "$247K",
+    "store_count": "16",
+    "stores_up": "7",
+    "top_store": "Shelbyville Rd",
+    "top_store_region": "East End",
+    "top_store_change": "+10.0%",
+    "bottom_store": "Frankfort Ave",
+    "bottom_store_region": "East End",
+    "bottom_store_change": "-9.5%",
+    "top_category": "Espresso",
+    "top_category_share": "39%",
+    "mover_category": "Cold Drinks",
+    "mover_category_change": "-6.7%",
+    "rush_window": "7 to 9 a.m.",
+    "rush_share": "29%"
+  },
+  "kpis": [
+    {
+      "label": "Net revenue",
+      "value": 247098.77,
+      "format": "money",
+      "text": "$247,099",
+      "deltas": [
+        "+0.4% vs last week",
+        "+21.8% vs last year"
+      ]
+    },
+    {
+      "label": "Orders",
+      "value": 31674,
+      "format": "count",
+      "text": "31,674",
+      "deltas": [
+        "+0.7% vs last week"
+      ]
+    },
+    {
+      "label": "Average ticket",
+      "value": 7.86,
+      "format": "ticket",
+      "text": "$7.86",
+      "deltas": [
+        "-0.3% vs last week"
+      ]
+    }
+  ],
+  "trend": [
+    {
+      "week": "2026-09-07",
+      "label": "Sep 7",
+      "revenue": 235568.76
+    },
+    {
+      "week": "2026-09-14",
+      "label": "Sep 14",
+      "revenue": 234957.1
+    },
+    {
+      "week": "2026-09-21",
+      "label": "Sep 21",
+      "revenue": 238346.24
+    },
+    {
+      "week": "2026-09-28",
+      "label": "Sep 28",
+      "revenue": 238679.17
+    },
+    {
+      "week": "2026-10-05",
+      "label": "Oct 5",
+      "revenue": 238674.22
+    },
+    {
+      "week": "2026-10-12",
+      "label": "Oct 12",
+      "revenue": 240160.14
+    },
+    {
+      "week": "2026-10-19",
+      "label": "Oct 19",
+      "revenue": 243689.76
+    },
+    {
+      "week": "2026-10-26",
+      "label": "Oct 26",
+      "revenue": 243850.03
+    },
+    {
+      "week": "2026-11-02",
+      "label": "Nov 2",
+      "revenue": 245059.31
+    },
+    {
+      "week": "2026-11-09",
+      "label": "Nov 9",
+      "revenue": 247170.32
+    },
+    {
+      "week": "2026-11-16",
+      "label": "Nov 16",
+      "revenue": 244966.17
+    },
+    {
+      "week": "2026-11-23",
+      "label": "Nov 23",
+      "revenue": 246195.11
+    },
+    {
+      "week": "2026-11-30",
+      "label": "Nov 30",
+      "revenue": 247098.77
+    }
+  ],
+  "stores": [
+    {
+      "store": "Shelbyville Rd",
+      "region": "East End",
+      "change": 0.10038887806667923,
+      "text": "+10.0%"
+    },
+    {
+      "store": "Valley Station",
+      "region": "South End",
+      "change": 0.057258179906019446,
+      "text": "+5.7%"
+    },
+    {
+      "store": "Middletown",
+      "region": "East End",
+      "change": 0.05016216832168668,
+      "text": "+5.0%"
+    },
+    {
+      "store": "Brownsboro",
+      "region": "East End",
+      "change": 0.03878941962644076,
+      "text": "+3.9%"
+    },
+    {
+      "store": "Waterfront Park",
+      "region": "Downtown",
+      "change": 0.037568128197469706,
+      "text": "+3.8%"
+    },
+    {
+      "store": "Okolona",
+      "region": "South End",
+      "change": 0.02001619409990184,
+      "text": "+2.0%"
+    },
+    {
+      "store": "Lyndon",
+      "region": "East End",
+      "change": 0.0026367622360945232,
+      "text": "+0.3%"
+    },
+    {
+      "store": "Riverfront",
+      "region": "Downtown",
+      "change": -0.0023566984943519196,
+      "text": "-0.2%"
+    },
+    {
+      "store": "Convention Ctr",
+      "region": "Downtown",
+      "change": -0.006150179900566894,
+      "text": "-0.6%"
+    },
+    {
+      "store": "Main & 4th",
+      "region": "Downtown",
+      "change": -0.011055943160684175,
+      "text": "-1.1%"
+    },
+    {
+      "store": "Fairdale",
+      "region": "South End",
+      "change": -0.022186842588384787,
+      "text": "-2.2%"
+    },
+    {
+      "store": "Iroquois",
+      "region": "South End",
+      "change": -0.024546218141517976,
+      "text": "-2.5%"
+    },
+    {
+      "store": "Market St",
+      "region": "Downtown",
+      "change": -0.04408284979827356,
+      "text": "-4.4%"
+    },
+    {
+      "store": "Preston Hwy",
+      "region": "South End",
+      "change": -0.05028635145191763,
+      "text": "-5.0%"
+    },
+    {
+      "store": "Museum Row",
+      "region": "Downtown",
+      "change": -0.06520237096362438,
+      "text": "-6.5%"
+    },
+    {
+      "store": "Frankfort Ave",
+      "region": "East End",
+      "change": -0.09461668195639016,
+      "text": "-9.5%"
+    }
+  ],
+  "categories": [
+    {
+      "category": "Espresso",
+      "share": 0.38577763863413805,
+      "change": 0.020810684390026975,
+      "share_text": "39%",
+      "text": "+2.1%"
+    },
+    {
+      "category": "Brewed Coffee",
+      "share": 0.18011574885621648,
+      "change": 0.014956721151767428,
+      "share_text": "18%",
+      "text": "+1.5%"
+    },
+    {
+      "category": "Breakfast",
+      "share": 0.14199277479203964,
+      "change": -0.0018724364944757068,
+      "share_text": "14%",
+      "text": "-0.2%"
+    },
+    {
+      "category": "Bakery",
+      "share": 0.108527614281528,
+      "change": 0.015560005695640753,
+      "share_text": "11%",
+      "text": "+1.6%"
+    },
+    {
+      "category": "Cold Drinks",
+      "share": 0.10732955085126486,
+      "change": -0.06749702714353323,
+      "share_text": "11%",
+      "text": "-6.7%"
+    },
+    {
+      "category": "Tea",
+      "share": 0.07625667258481295,
+      "change": -0.006377390268969292,
+      "share_text": "8%",
+      "text": "-0.6%"
+    }
+  ],
+  "hours": [
+    {
+      "hour": 6,
+      "label": "6 a.m.",
+      "orders": 1839,
+      "rush": false
+    },
+    {
+      "hour": 7,
+      "label": "7 a.m.",
+      "orders": 4413,
+      "rush": true
+    },
+    {
+      "hour": 8,
+      "label": "8 a.m.",
+      "orders": 4648,
+      "rush": true
+    },
+    {
+      "hour": 9,
+      "label": "9 a.m.",
+      "orders": 3420,
+      "rush": false
+    },
+    {
+      "hour": 10,
+      "label": "10 a.m.",
+      "orders": 2472,
+      "rush": false
+    },
+    {
+      "hour": 11,
+      "label": "11 a.m.",
+      "orders": 2235,
+      "rush": false
+    },
+    {
+      "hour": 12,
+      "label": "12 p.m.",
+      "orders": 2472,
+      "rush": false
+    },
+    {
+      "hour": 13,
+      "label": "1 p.m.",
+      "orders": 2193,
+      "rush": false
+    },
+    {
+      "hour": 14,
+      "label": "2 p.m.",
+      "orders": 1985,
+      "rush": false
+    },
+    {
+      "hour": 15,
+      "label": "3 p.m.",
+      "orders": 1952,
+      "rush": false
+    },
+    {
+      "hour": 16,
+      "label": "4 p.m.",
+      "orders": 1588,
+      "rush": false
+    },
+    {
+      "hour": 17,
+      "label": "5 p.m.",
+      "orders": 1263,
+      "rush": false
+    },
+    {
+      "hour": 18,
+      "label": "6 p.m.",
+      "orders": 975,
+      "rush": false
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+node_modules/
+out/
+# Voiceover clips (rebuild with build_audio.py)
+public/audio/
+# The music track is licensed for use in our videos, not for sharing on its own, so it isn't
+# committed. Download it again from the page listed in public/music/SOURCE.txt.
+public/music/*.mp3

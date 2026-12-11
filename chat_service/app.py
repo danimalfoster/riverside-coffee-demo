@@ -20,6 +20,7 @@ import asyncio
 import datetime as dt
 import json
 import logging
+import os
 import secrets
 import sys
 import time
@@ -134,6 +135,15 @@ async def index() -> FileResponse:
 @app.get("/api/health")
 async def health() -> dict:
     return {"ok": True, "chats": len(chats)}
+
+
+@app.get("/api/sentry-test")
+async def sentry_test(token: str = "") -> dict:
+    """Raise a test error so Sentry sends an alert. Needs SENTRY_TEST_TOKEN; anyone else gets 404."""
+    expected = os.environ.get("SENTRY_TEST_TOKEN", "")
+    if not expected or not secrets.compare_digest(token.encode(), expected.encode()):
+        raise HTTPException(status_code=404)
+    raise RuntimeError("Sentry test error: alerts from riverside-coffee-chat are working.")
 
 
 # ------------------------------------------------------------------ weekly report

@@ -159,6 +159,10 @@ error. Visitors' questions, Claude's answers, IP addresses, cookies, request hea
 strings, and the values of variables are left out (`chat_service/monitoring.py`). There's no
 performance tracing, so it fits Sentry's free plan. Without `SENTRY_DSN`, nothing is sent.
 
+To check that alerts arrive, set `SENTRY_TEST_TOKEN` on Render to a random value and open
+`/api/sentry-test?token=<that value>`. It raises a test error, and Sentry should email you. Without
+the token, the route returns 404. Delete the variable afterward to turn the route off.
+
 ## Nightly refresh
 
 `.github/workflows/nightly-refresh.yml` runs every morning around 09:30 UTC on GitHub Actions. It

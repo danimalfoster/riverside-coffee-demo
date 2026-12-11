@@ -28,3 +28,5 @@ services:
         sync: false
       - key: SENTRY_DSN          # error alerts; leave empty to turn them off
         sync: false
+      - key: SENTRY_TEST_TOKEN   # optional; turns on /api/sentry-test for checking alerts
+        sync: false

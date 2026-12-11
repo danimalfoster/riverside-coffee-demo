@@ -16,8 +16,11 @@ from __future__ import annotations
 
 import datetime as dt
 import decimal
+import logging
 import os
 import re
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +35,12 @@ SCHEMA = "MARTS"
 DEFAULT_ROWS = 200
 MAX_ROWS = 1000
 QUERY_TIMEOUT_SECONDS = 30
+# Sign in again after this long, well before Snowflake's login (master token) runs out at about
+# four hours. Long-running services like the chatbot would otherwise hit "Master token can never
+# be renewed".
+MAX_CONNECTION_AGE_SECONDS = 3600
+
+log = logging.getLogger("riverside.snowflake")
 
 DATA_NOTES = """\
 Riverside Coffee Co. is a made-up Louisville coffee chain. All data is fake.
@@ -83,12 +92,31 @@ def _load_env() -> None:
 
 
 _conn: snowflake.connector.SnowflakeConnection | None = None
+_conn_opened = 0.0
+_conn_lock = threading.Lock()  # the chatbot runs tools on worker threads
+
+
+def _expired(conn: snowflake.connector.SnowflakeConnection) -> bool:
+    """True if the saved connection is closed, too old, or its login has run out."""
+    if conn.is_closed() or time.monotonic() - _conn_opened > MAX_CONNECTION_AGE_SECONDS:
+        return True
+    check = getattr(conn, "is_expired", None)  # newer connectors can say so directly
+    try:
+        return bool(check()) if callable(check) else bool(getattr(conn, "expired", False))
+    except Exception:
+        return True
 
 
 def _connection() -> snowflake.connector.SnowflakeConnection:
-    global _conn
-    if _conn is not None and not _conn.is_closed():
-        return _conn
+    with _conn_lock:
+        if _conn is not None and not _expired(_conn):
+            return _conn
+        _close_saved()
+        return _open()
+
+
+def _open() -> snowflake.connector.SnowflakeConnection:
+    global _conn, _conn_opened
     _load_env()
     # Hosted services pass the key text itself; local runs point at the key file.
     pem = os.environ.get("SNOWFLAKE_REPORTER_PRIVATE_KEY")
@@ -111,6 +139,7 @@ def _connection() -> snowflake.connector.SnowflakeConnection:
             "QUERY_TAG": os.environ.get("RIVERSIDE_QUERY_TAG", "riverside-mcp"),
         },
     )
+    _conn_opened = time.monotonic()
     return _conn
 
 
@@ -123,8 +152,7 @@ def _plain(value: Any) -> Any:
     return value
 
 
-def _reset_connection() -> None:
-    """Drop the saved connection so the next call signs in again."""
+def _close_saved() -> None:
     global _conn
     if _conn is not None:
         try:
@@ -132,6 +160,28 @@ def _reset_connection() -> None:
         except Exception:
             pass
     _conn = None
+
+
+def _reset_connection() -> None:
+    """Drop the saved connection so the next call signs in again."""
+    with _conn_lock:
+        _close_saved()
+
+
+# Snowflake's sign-in and session errors (390xxx codes) and the words they use. Different
+# connector versions raise these as different exception types, so match on the error itself.
+_SIGN_IN_WORDS = re.compile(r"master token|session (no longer exists|has expired)|token (has )?expired|"
+                            r"re-?authenticat|can never be renewed|authentication token", re.IGNORECASE)
+
+
+def _is_sign_in_error(exc: Exception) -> bool:
+    if isinstance(exc, (snowflake.connector.errors.ReauthenticationRequest,
+                        snowflake.connector.errors.OperationalError)):
+        return True
+    errno = getattr(exc, "errno", None)
+    if isinstance(errno, int) and 390000 <= errno < 391000:
+        return True
+    return bool(_SIGN_IN_WORDS.search(str(getattr(exc, "msg", None) or exc)))
 
 
 def _run(sql: str, params: tuple, max_rows: int) -> tuple[list[str], list]:
@@ -148,18 +198,24 @@ def _fetch(sql: str, params: tuple = (), max_rows: int = MAX_ROWS) -> dict[str, 
     try:
         try:
             columns, rows = _run(sql, params, max_rows)
-        except (
-            snowflake.connector.errors.ReauthenticationRequest,
-            snowflake.connector.errors.OperationalError,
-        ):
-            # A long-running service outlives its Snowflake login (the session expires after
-            # hours idle). Sign in again and try once more instead of reporting it as a SQL error.
+        except snowflake.connector.errors.Error as exc:
+            if not _is_sign_in_error(exc):
+                raise
+            # A long-running service can outlive its Snowflake login. Sign in again and try once
+            # more instead of reporting it as a SQL error.
+            log.warning("Snowflake sign-in expired (%s, errno %s): %s. Signing in again.",
+                        type(exc).__name__, getattr(exc, "errno", None), exc)
             _reset_connection()
             columns, rows = _run(sql, params, max_rows)
-    except snowflake.connector.errors.ReauthenticationRequest as exc:
-        _reset_connection()
-        raise ToolError("Snowflake sign-in failed. Try again in a minute.") from exc
-    except snowflake.connector.errors.ProgrammingError as exc:
+    except snowflake.connector.errors.Error as exc:
+        if _is_sign_in_error(exc):
+            log.error("Snowflake sign-in failed after a fresh login (%s, errno %s): %s",
+                      type(exc).__name__, getattr(exc, "errno", None), exc)
+            _reset_connection()
+            raise ToolError("Snowflake sign-in failed. Try again in a minute.") from exc
+        if not isinstance(exc, snowflake.connector.errors.ProgrammingError):
+            log.error("Snowflake error (%s, errno %s): %s", type(exc).__name__, getattr(exc, "errno", None), exc)
+            raise
         # SQL mistakes and permission errors go back to the model so it can fix the query.
         raise ToolError(f"Snowflake error: {exc.msg}") from exc
     truncated = len(rows) > max_rows

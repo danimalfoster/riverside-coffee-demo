@@ -1,0 +1,6 @@
+# What the weekly video job needs (GitHub Actions): read Snowflake through the MCP server's code,
+# have Claude write the captions. The voice and the render don't need Python packages.
+snowflake-connector-python>=3.12
+cryptography>=42
+mcp==2.3.0
+anthropic==2.16.0

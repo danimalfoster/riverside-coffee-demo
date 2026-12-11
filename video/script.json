@@ -1,24 +1,31 @@
 {
   "week_start": "2026-11-30",
-  "written_by": "Claude, in a Claude Code session, after querying the week through the riverside-coffee MCP server",
+  "written_by": "Claude (claude-opus-5-5) via the Claude API, from the week's numbers and tokens",
   "scenes": {
-    "title": ["Here's how Riverside Coffee Co. did the week of {week_label}."],
+    "title": [
+      "Riverside Coffee Co. sales for the week of {week_label}."
+    ],
     "kpis": [
-      "Net revenue was {revenue}: {revenue_wow} week over week and {revenue_yoy} year over year.",
-      "Customers placed {orders} orders, with an average ticket of {ticket}."
+      "Net revenue was {revenue}, {revenue_wow} week over week, so about flat, and {revenue_yoy} year over year.",
+      "Orders came to {orders}, {orders_wow} week over week. The average ticket was {ticket}, {ticket_wow}, slightly lower."
     ],
     "trend": [
-      "Over the last {trend_weeks} weeks, weekly revenue has grown from {trend_start_revenue} to {revenue_short}."
+      "Over the last {trend_weeks} weeks, revenue climbed from {trend_start_revenue} in the week of {trend_start_label}.",
+      "It peaked at {trend_high_revenue} in the week of {trend_high_label}, and this week held close to that level at {revenue_short}."
     ],
     "stores": [
-      "{stores_up} of {store_count} stores grew this week.",
-      "{top_store} led at {top_store_change}. {bottom_store} fell the most, at {bottom_store_change}."
+      "{stores_up} of Riverside's {store_count} stores grew from the week before.",
+      "{top_store} in the {top_store_region} led at {top_store_change}. {bottom_store}, also in the {bottom_store_region}, fell the most at {bottom_store_change}."
     ],
     "categories": [
-      "{top_category} is still the biggest seller, at {top_category_share} of revenue.",
-      "{mover_category} moved the most, at {mover_category_change}, which is normal heading into winter."
+      "{top_category} remained the biggest category, bringing in {top_category_share} of revenue.",
+      "{mover_category} moved the most, at {mover_category_change}, as cold drinks usually sell less in winter."
     ],
-    "rush": ["{rush_share} of orders came in from {rush_window}, the busiest two hours of the day."],
-    "outro": ["Claude pulled these numbers from Snowflake through an MCP server and wrote this script. All of the data is fake."]
+    "rush": [
+      "The busiest stretch of the day ran from {rush_window}, accounting for {rush_share} of the chain's orders."
+    ],
+    "outro": [
+      "Claude pulled these numbers from Snowflake through an MCP server and wrote this script. All of the data is fake."
+    ]
   }
 }

@@ -162,6 +162,9 @@ def build(week: dt.date) -> dict:
         "trend_start_revenue": money_short(trend[0]["revenue"]),
         "trend_start_label": trend[0]["label"],
         "trend_high_revenue": money_short(max(t["revenue"] for t in trend)),
+        # Which week was the high, so a rounded "$247K" can't make two weeks look tied.
+        "trend_high_label": max(trend, key=lambda t: t["revenue"])["label"],
+        "trend_high_is_this_week": "yes" if max(trend, key=lambda t: t["revenue"])["week"] == week.isoformat() else "no",
         "store_count": str(len(stores)),
         "stores_up": str(sum(1 for s in stores if s["change"] > 0)),
         "top_store": top["store"],

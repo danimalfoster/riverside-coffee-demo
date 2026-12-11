@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -12,6 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("RIVERSIDE_QUERY_TAG", "riverside-chat")
 from mcp_server import server as data  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
+
+log = logging.getLogger("riverside.tools")
 
 MAX_QUERY_ROWS = 500
 MAX_CHART_ROWS = 200
@@ -73,8 +76,11 @@ def run_tool(name: str, args: dict) -> ToolResult:
             return _chart(args)
         return ToolResult(f"Unknown tool: {name}", is_error=True)
     except ToolError as exc:
+        if "sign-in failed" in str(exc):
+            log.error("Tool %s: %s", name, exc)
         return ToolResult(str(exc), is_error=True)
     except Exception as exc:  # keep the chat alive; the model can retry or explain
+        log.exception("Tool %s crashed", name)
         return ToolResult(f"The tool failed: {type(exc).__name__}. Try a simpler query.", is_error=True)
 
 

@@ -1,0 +1,167 @@
+"""Have Claude write the video's captions (script.json) for the week in public/week.json.
+
+Claude sees the week's numbers and the list of {tokens} it may use, and writes one or two short
+captions per scene. It never types a number: every number has to be a token, and check_script.py
+rejects anything else. If the first draft fails the check, Claude gets the problems back and one
+more try; if that fails too, this exits with an error and nothing gets rendered.
+
+The closing caption is fixed, so the "Claude wrote this, the data is fake" note never changes.
+
+Usage:
+    .venv\\Scripts\\python video\\write_script.py        # needs ANTHROPIC_API_KEY in .env
+
+About one request per week, a few cents.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import anthropic
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from check_script import SCENES, problems  # noqa: E402
+
+MODEL = "claude-opus-5-5"
+OUTRO = [
+    "These numbers were pulled from Snowflake through an MCP server, the same read-only tool behind the Riverside chatbot.",
+    "Claude wrote the script, a Google voice read it, and Remotion turned it into video. All of the data is fake.",
+]
+WRITTEN = [s for s in SCENES if s != "outro"]
+
+SCENE_GUIDE = """\
+title: one caption that says which week this covers. Use {week_label}.
+kpis: the headline numbers: net revenue with its week-over-week and year-over-year change, then
+  orders and average ticket.
+trend: what the last {trend_weeks} weeks of net revenue look like on the bar chart.
+stores: how many stores grew, then the best and worst store by change from the week before.
+categories: the biggest category by share of revenue, and the category that moved the most.
+rush: the busiest two hours of the day and their share of orders."""
+
+RULES = """\
+- Every number, date, name of a week, store, or category that comes from the data must be written
+  as a {token} from the list. Never type a digit anywhere outside a token, not even "two" spelled
+  as a number of weeks when a token exists for it.
+- One or two captions per scene. Each caption is one or two plain sentences, 22 words at most.
+  They're read out loud, so write the way a person talks.
+- Only say what the numbers show. If a change is negative, say it fell; if it's tiny, don't call it
+  strong. Don't invent reasons. You may mention a reason only when the background notes support it
+  (for example, cold drinks selling less in winter).
+- Talk about Riverside Coffee Co. in the third person ("Riverside's stores", "the chain"), never
+  "we" or "our". Tokens marked yes/no, like {trend_high_is_this_week}, are facts for you to
+  respect, not words to put in a caption.
+- Plain, calm tone. No hype words (soared, crushed, impressive), no exclamation points, no em
+  dashes, no questions to the viewer.
+- Signed tokens like {revenue_wow} already start with + or -, so write "{revenue_wow} week over
+  week", not "up {revenue_wow}"."""
+
+BACKGROUND = """\
+Riverside Coffee Co. is a made-up Louisville coffee chain with 16 stores in three regions. All data
+is fake. Cold drinks sell more in summer; hot drinks and oatmeal sell more in winter. Menu prices
+rose 6% on 2026-03-01. Downtown stores get a bump in Derby week (the week before the first Saturday
+in May). Brownsboro opened 2025-11-03 and Valley Station 2026-04-13."""
+
+SCHEMA = {
+    "type": "object",
+    "properties": {name: {"type": "array", "items": {"type": "string"}} for name in WRITTEN},
+    "required": WRITTEN,
+    "additionalProperties": False,
+}
+
+
+def _load_env() -> None:
+    env_file = HERE.parent / ".env"
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                key, value = line.split("=", 1)
+                os.environ.setdefault(key.strip(), value.strip())
+
+
+def prompt(week: dict) -> str:
+    tokens = "\n".join(f"  {{{k}}} = {v}" for k, v in week["tokens"].items())
+    stores = "\n".join(f"  {s['store']} ({s['region']}): {s['text']}" for s in week["stores"])
+    cats = "\n".join(f"  {c['category']}: {c['share_text']} of revenue, {c['text']} vs last week"
+                     for c in week["categories"])
+    return f"""Write the captions for a one-minute video about last week's sales at Riverside Coffee Co.
+
+Background:
+{BACKGROUND}
+
+Tokens you may use (the value is what viewers will see and hear):
+{tokens}
+
+For context only (don't quote these numbers; use tokens):
+Stores, change from the week before:
+{stores}
+Categories:
+{cats}
+
+Scenes, in order:
+{SCENE_GUIDE}
+
+Rules:
+{RULES}
+
+Return JSON with one array of captions per scene."""
+
+
+def draft(client: anthropic.Anthropic, messages: list[dict]) -> tuple[dict, str]:
+    response = client.messages.create(
+        model=MODEL,
+        max_tokens=4000,
+        thinking={"type": "adaptive"},
+        output_config={"format": {"type": "json_schema", "schema": SCHEMA}},
+        messages=messages,
+    )
+    if response.stop_reason in ("max_tokens", "refusal"):
+        sys.exit(f"Claude stopped early ({response.stop_reason}); no script written.")
+    text = "".join(block.text for block in response.content if block.type == "text")
+    return json.loads(text), text
+
+
+def extra_problems(scenes: dict) -> list[str]:
+    found = []
+    for name in WRITTEN:
+        captions = scenes.get(name, [])
+        if not 1 <= len(captions) <= 2:
+            found.append(f"{name}: needs one or two captions, got {len(captions)}")
+        for caption in captions:
+            if len(caption.split()) > 26:  # a little slack over the 22 asked for
+                found.append(f"{name}: caption is too long ({len(caption.split())} words): {caption!r}")
+    return found
+
+
+def main() -> None:
+    _load_env()
+    week = json.loads((HERE / "public" / "week.json").read_text(encoding="utf-8"))
+    client = anthropic.Anthropic()
+    messages = [{"role": "user", "content": prompt(week)}]
+
+    for attempt in (1, 2):
+        scenes, raw = draft(client, messages)
+        script = {
+            "week_start": week["week_start"],
+            "written_by": f"Claude ({MODEL}) via the Claude API, from the week's numbers and tokens",
+            "scenes": {**{name: scenes.get(name, []) for name in WRITTEN}, "outro": OUTRO},
+        }
+        found = problems(script, week) + extra_problems(script["scenes"])
+        if not found:
+            (HERE / "script.json").write_text(json.dumps(script, indent=2) + "\n", encoding="utf-8")
+            print(f"Wrote video/script.json (attempt {attempt}).")
+            return
+        print(f"Attempt {attempt} failed the check:\n  " + "\n  ".join(found))
+        messages += [
+            {"role": "assistant", "content": raw},
+            {"role": "user", "content": "That draft broke these rules:\n" + "\n".join(f"- {p}" for p in found)
+             + "\nFix them and return the full JSON again."},
+        ]
+    sys.exit("Claude's script failed the check twice; nothing was written.")
+
+
+if __name__ == "__main__":
+    main()

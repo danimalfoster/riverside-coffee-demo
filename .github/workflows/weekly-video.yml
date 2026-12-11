@@ -1,0 +1,179 @@
+# Makes the weekly stats video every Monday and holds it for approval before it goes live.
+#
+#   build    pull last week through the MCP server's code, have Claude write the captions (the
+#            number check must pass), add the Google voice and the music, render, and upload a
+#            draft to R2. The run summary links the draft.
+#   publish  waits for a reviewer on the "video-approval" environment, then copies the draft to
+#            videos/ and updates videos/latest.json, which the blog reads.
+#
+# Setup (secrets, variables, the R2 buckets, and the approval environment): docs/weekly-video.md
+#
+# Secrets:   SNOWFLAKE_ACCOUNT, SNOWFLAKE_REPORTER_PRIVATE_KEY (read-only REPORTER role),
+#            ANTHROPIC_API_KEY, GOOGLE_TTS_API_KEY, R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+#            R2_SECRET_ACCESS_KEY
+# Variables: R2_PUBLIC_BUCKET, R2_PRIVATE_BUCKET, R2_PUBLIC_URL
+
+name: Weekly video
+
+on:
+  schedule:
+    - cron: "0 11 * * 1"   # Mondays 11:00 UTC, after the 09:30 nightly refresh loads Sunday
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Monday of the week to cover (YYYY-MM-DD). Leave empty for the latest full week."
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-video
+  cancel-in-progress: false
+
+env:
+  # R2 speaks the S3 API, so the AWS CLI that's already on the runner can talk to it.
+  AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+  AWS_DEFAULT_REGION: auto
+  AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+  AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+  R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+  R2_PUBLIC_BUCKET: ${{ vars.R2_PUBLIC_BUCKET }}
+  R2_PRIVATE_BUCKET: ${{ vars.R2_PRIVATE_BUCKET }}
+  R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      week: ${{ steps.data.outputs.week }}
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_REPORTER_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_REPORTER_PRIVATE_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GOOGLE_TTS_API_KEY: ${{ secrets.GOOGLE_TTS_API_KEY }}
+      RIVERSIDE_QUERY_TAG: riverside-video
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check setup
+        run: |
+          missing=""
+          for name in SNOWFLAKE_ACCOUNT SNOWFLAKE_REPORTER_PRIVATE_KEY ANTHROPIC_API_KEY GOOGLE_TTS_API_KEY \
+                      AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_PUBLIC_BUCKET R2_PRIVATE_BUCKET R2_PUBLIC_URL; do
+            [ -z "${!name}" ] && missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets or variables:$missing. See docs/weekly-video.md."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-video.txt
+
+      - name: Install Python packages
+        run: pip install -r requirements-video.txt
+
+      - name: Pull the week's numbers
+        id: data
+        run: |
+          python video/build_data.py ${{ inputs.week && format('--week {0}', inputs.week) || '' }}
+          echo "week=$(python -c 'import json; print(json.load(open("video/public/week.json"))["week_start"])')" >> "$GITHUB_OUTPUT"
+
+      - name: Stop if this week is already published
+        # Happens when the nightly refresh didn't load Sunday: the latest full week is still last
+        # week's. A manual run with a week picked can redo a published week on purpose.
+        if: ${{ !inputs.week }}
+        env:
+          WEEK: ${{ steps.data.outputs.week }}
+        run: |
+          if aws s3api head-object --bucket "$R2_PUBLIC_BUCKET" --key "videos/$WEEK.mp4" \
+               --endpoint-url "$R2_ENDPOINT" > /dev/null 2>&1; then
+            echo "::error::The week of $WEEK is already published. Check that the nightly refresh loaded Sunday."
+            exit 1
+          fi
+
+      - name: Claude writes the captions
+        run: python video/write_script.py
+
+      - name: Check the captions
+        run: python video/check_script.py
+
+      - name: Get the music
+        run: |
+          mkdir -p video/public/music
+          aws s3 cp "s3://$R2_PRIVATE_BUCKET/music/background.mp3" video/public/music/background.mp3 \
+            --endpoint-url "$R2_ENDPOINT" --only-show-errors
+
+      - name: Voiceover
+        run: python video/build_audio.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+
+      - name: Install Remotion
+        working-directory: video
+        run: npm ci
+
+      - name: Render
+        working-directory: video
+        run: npx remotion render src/index.ts WeeklyStats out/weekly.mp4
+
+      - name: Upload the draft
+        env:
+          WEEK: ${{ steps.data.outputs.week }}
+        run: |
+          aws s3 cp video/out/weekly.mp4 "s3://$R2_PUBLIC_BUCKET/drafts/$WEEK.mp4" \
+            --endpoint-url "$R2_ENDPOINT" --content-type video/mp4 --only-show-errors
+          {
+            echo "## Weekly video draft: week of $WEEK"
+            echo
+            echo "Watch it: $R2_PUBLIC_URL/drafts/$WEEK.mp4"
+            echo
+            echo "If it looks right, approve the **publish** job to put it on the blog."
+            echo
+            echo "### Captions"
+            python video/check_script.py | tail -n +2
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-video-${{ steps.data.outputs.week }}
+          path: |
+            video/out/weekly.mp4
+            video/public/week.json
+            video/script.json
+          retention-days: 30
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: video-approval   # a reviewer has to approve before this runs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: weekly-video-${{ needs.build.outputs.week }}
+          path: video
+
+      - name: Publish
+        env:
+          WEEK: ${{ needs.build.outputs.week }}
+        run: |
+          aws s3 cp "s3://$R2_PUBLIC_BUCKET/drafts/$WEEK.mp4" "s3://$R2_PUBLIC_BUCKET/videos/$WEEK.mp4" \
+            --endpoint-url "$R2_ENDPOINT" --content-type video/mp4 --metadata-directive REPLACE --only-show-errors
+          python video/publish.py "$R2_PUBLIC_URL" > latest.json
+          aws s3 cp latest.json "s3://$R2_PUBLIC_BUCKET/videos/latest.json" \
+            --endpoint-url "$R2_ENDPOINT" --content-type application/json \
+            --cache-control "max-age=300" --only-show-errors
+          echo "Published: $R2_PUBLIC_URL/videos/$WEEK.mp4" >> "$GITHUB_STEP_SUMMARY"

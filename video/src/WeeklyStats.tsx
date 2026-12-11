@@ -2,6 +2,7 @@
 // MCP server); the words come from script.json (written by Claude, numbers only as {tokens}); the
 // voiceover comes from public/audio (build_audio.py reads the same captions out loud).
 import React from 'react';
+import { loadFont } from '@remotion/google-fonts/Inter';
 import { AbsoluteFill, Easing, Html5Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import script from '../script.json';
 import week from '../public/week.json';
@@ -44,7 +45,9 @@ const C = {
 	up: '#1a7f37',
 	down: '#b42318',
 };
-const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
+// Inter comes from Google Fonts at render time, so a Linux machine draws the same text as Windows.
+const { fontFamily: INTER } = loadFont('normal', { weights: ['400', '500', '600', '700', '800'], subsets: ['latin'] });
+const FONT = `${INTER}, "Segoe UI", Arial, sans-serif`;
 
 const tokens = week.tokens as Record<string, string>;
 const fill = (caption: string) => caption.replace(/\{([a-z_]+)\}/g, (_, key: string) => tokens[key]);

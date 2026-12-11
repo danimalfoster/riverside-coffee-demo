@@ -162,7 +162,7 @@ generated, so it doesn't change from run to run.
 
 It needs three repository secrets: `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_LOADER_PRIVATE_KEY` (the
 contents of `riverside_loader.p8`), and `SNOWFLAKE_DBT_PRIVATE_KEY` (the contents of
-`riverside_dbt.p8`). The reporting key never goes to GitHub. To run it by hand, open the
+`riverside_dbt.p8`). To run it by hand, open the
 **Actions** tab, pick **Nightly data refresh**, and choose **Run workflow**.
 
 GitHub pauses scheduled workflows in a repository with no activity for 60 days. If that happens,
@@ -171,13 +171,15 @@ the Actions tab shows a button to turn it back on.
 ## Weekly stats video
 
 `video/` makes a video of about a minute on last week's key numbers, with captions and a voiceover.
-It's a prototype: for now it's run by hand, one week at a time.
+`.github/workflows/weekly-video.yml` makes one every Monday and holds it for approval (below).
 
 1. `video/build_data.py` pulls the week through the MCP server's `run_query` tool (the same
    read-only code the chatbot uses) and writes `video/public/week.json`. It counts orders the same
    way as the weekly HTML report, so the two always agree.
-2. Claude writes `video/script.json`, the captions for each scene. It isn't allowed to type
-   numbers: every number is a `{token}` that's filled in from `week.json`.
+2. `video/write_script.py` has Claude (through the Claude API) write `video/script.json`, the
+   captions for each scene. It isn't allowed to type numbers: every number is a `{token}` that's
+   filled in from `week.json`. If a draft breaks a rule, Claude gets one more try; a second miss
+   stops the run. The closing caption is fixed.
 3. `video/check_script.py` fails if a caption uses a token that doesn't exist, has a digit outside
    a token, or was written for a different week.
 4. `video/build_audio.py` reads each checked caption out loud with a Google Cloud Chirp 3 HD voice
@@ -191,6 +193,7 @@ It's a prototype: for now it's run by hand, one week at a time.
 
 ```powershell
 .venv\Scripts\python video\build_data.py
+.venv\Scripts\python video\write_script.py
 .venv\Scripts\python video\check_script.py
 .venv\Scripts\python video\build_audio.py
 cd video
@@ -200,6 +203,19 @@ npx remotion render src/index.ts WeeklyStats out/weekly.mp4
 
 `npx remotion studio src/index.ts` opens a preview you can scrub through. Remotion is free for
 individuals; companies of four or more people need a license.
+
+### Every Monday
+
+The weekly workflow runs at 11:00 UTC, after the nightly refresh has loaded Sunday. It does the
+five steps above on GitHub Actions, uploads the video to Cloudflare R2 as a draft, and stops at an
+approval gate. GitHub emails the reviewer; the run's summary page has the draft's link and every
+caption. Approving the **publish** job copies the draft to `videos/` and updates
+`videos/latest.json`, which the blog reads, so publishing doesn't rebuild the blog. Rejecting it
+leaves nothing live.
+
+It uses the read-only `REPORTER` key (the same access the public chatbot has), plus the Claude,
+Google, and R2 keys. Setup: [docs/weekly-video.md](docs/weekly-video.md). To redo a week, run it
+from the Actions tab with that Monday's date.
 
 ## Cost and safety controls
 

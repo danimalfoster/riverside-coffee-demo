@@ -151,6 +151,14 @@ them. In testing, a question cost about 2 to 4 cents.
 
 It's hosted on Render using `render.yaml`; see [docs/deploy-render.md](docs/deploy-render.md).
 
+### Error alerts
+
+When `SENTRY_DSN` is set on Render, crashes and anything logged as an error (a failed Snowflake
+sign-in, an agent session error, a broken report) go to Sentry, which emails each new kind of
+error. Visitors' questions, Claude's answers, IP addresses, cookies, request headers, query
+strings, and the values of variables are left out (`chat_service/monitoring.py`). There's no
+performance tracing, so it fits Sentry's free plan. Without `SENTRY_DSN`, nothing is sent.
+
 ## Nightly refresh
 
 `.github/workflows/nightly-refresh.yml` runs every morning around 09:30 UTC on GitHub Actions. It

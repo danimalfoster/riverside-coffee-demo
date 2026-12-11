@@ -26,3 +26,5 @@ services:
         sync: false
       - key: SNOWFLAKE_REPORTER_PRIVATE_KEY
         sync: false
+      - key: SENTRY_DSN          # error alerts; leave empty to turn them off
+        sync: false

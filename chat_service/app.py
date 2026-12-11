@@ -33,6 +33,9 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import monitoring  # noqa: E402
+
+monitoring.start()  # before FastAPI starts, so Sentry can hook into it
 import settings as cfg  # noqa: E402
 from tools import run_tool, warm_up  # noqa: E402
 from reports import build_report as report  # noqa: E402  (tools puts the repo root on the path)
@@ -120,7 +123,7 @@ async def startup() -> None:
     try:
         await asyncio.to_thread(warm_up)
     except Exception as exc:
-        log.warning("Snowflake warm-up failed: %s", exc)
+        log.error("Snowflake warm-up failed: %s", exc)
 
 
 @app.get("/")
@@ -173,7 +176,7 @@ async def report_page(week: dt.date | None) -> HTMLResponse:
     try:
         weekly, categories = await report_data()
     except Exception as exc:
-        log.warning("report data failed: %s", exc)
+        log.error("report data failed: %s", exc)
         return _report_problem(503, "The report can't reach the data right now. Please try again in a few minutes.")
     try:
         _, html = report.report_html(weekly, categories, week, link=lambda w: f"/report/{w}")
@@ -324,11 +327,11 @@ async def run_turn(chat: Chat, text: str, ip: str):
                             finished = True
                             break
                         elif kind == "session.error":
-                            log.warning("session error session=%s: %s", sid, getattr(event, "error", event))
+                            log.error("session error session=%s: %s", sid, getattr(event, "error", event))
         except TimeoutError:
             yield sse("error", {"text": "That took too long, so I stopped it. Try a narrower question."})
         except anthropic.APIStatusError as exc:
-            log.warning("API error session=%s status=%s", sid, exc.status_code)
+            (log.error if exc.status_code >= 500 else log.warning)("API error session=%s status=%s", sid, exc.status_code)
             chat.exhausted = exc.status_code in (400, 404)
             yield sse("error", {"text": "The assistant is unavailable right now. Please try again later."})
         finally:

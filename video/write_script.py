@@ -27,8 +27,10 @@ sys.path.insert(0, str(HERE))
 from check_script import SCENES, problems  # noqa: E402
 
 MODEL = "claude-opus-5-5"
-OUTRO = ("Claude pulled these numbers from Snowflake through an MCP server and wrote this script. "
-         "All of the data is fake.")
+OUTRO = [
+    "These numbers were pulled from Snowflake through an MCP server, the same read-only tool behind the Riverside chatbot.",
+    "Claude wrote the script, a Google voice read it, and Remotion turned it into video. All of the data is fake.",
+]
 WRITTEN = [s for s in SCENES if s != "outro"]
 
 SCENE_GUIDE = """\
@@ -145,7 +147,7 @@ def main() -> None:
         script = {
             "week_start": week["week_start"],
             "written_by": f"Claude ({MODEL}) via the Claude API, from the week's numbers and tokens",
-            "scenes": {**{name: scenes.get(name, []) for name in WRITTEN}, "outro": [OUTRO]},
+            "scenes": {**{name: scenes.get(name, []) for name in WRITTEN}, "outro": OUTRO},
         }
         found = problems(script, week) + extra_problems(script["scenes"])
         if not found:

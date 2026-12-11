@@ -25,7 +25,8 @@
       "The busiest stretch of the day ran from {rush_window}, accounting for {rush_share} of the chain's orders."
     ],
     "outro": [
-      "Claude pulled these numbers from Snowflake through an MCP server and wrote this script. All of the data is fake."
+      "These numbers were pulled from Snowflake through an MCP server, the same read-only tool behind the Riverside chatbot.",
+      "Claude wrote the script, a Google voice read it, and Remotion turned it into video. All of the data is fake."
     ]
   }
 }

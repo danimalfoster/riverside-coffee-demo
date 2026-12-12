@@ -99,6 +99,13 @@ Locally it reads `.env`. When hosted, it reads `SNOWFLAKE_ACCOUNT` and
 `SNOWFLAKE_REPORTER_PRIVATE_KEY` (the key text) from Streamlit secrets. Results are cached for an
 hour, so most page views don't touch Snowflake.
 
+Streamlit Community Cloud puts an app to sleep after about 12 hours with no visitors. Waking it
+takes about 45 seconds and a click on "Yes, get this app back up!". To avoid that, the
+`Keep dashboard awake` workflow runs `app/keep_awake.py` every 6 hours. It opens the dashboard in
+a headless browser (a plain HTTP request doesn't count as a visit), clicks the wake button if the
+app is already asleep, and fails if the dashboard doesn't load within 4 minutes. It needs no
+secrets.
+
 ## Weekly HTML report
 
 `reports/build_report.py` builds a weekly sales report for the latest full week (Monday to

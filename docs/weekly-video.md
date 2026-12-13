@@ -109,11 +109,11 @@ To make it fully automatic later, remove the required reviewer. Nothing else cha
 
 Open **Actions**, pick **Weekly video**, and choose **Run workflow**. The **Check setup** step
 names anything that's missing. When the build finishes, the run's summary page has the draft's
-link and its captions. Approve **publish** to make it live, or reject it and nothing goes out.
+link and its script. Approve **publish** to make it live, or reject it and nothing goes out.
 
 ## Editing a Week's Script
 
-If a draft's wording needs changes, reject it, then copy the captions from the run's summary
+If a draft's wording needs changes, reject it, then copy the script from the run's summary
 page into `video/scripts/<week start>.json`, for example `video/scripts/2026-12-07.json`:
 
 ```json
@@ -132,7 +132,7 @@ page into `video/scripts/<week start>.json`, for example `video/scripts/2026-12-
 Keep every number as a `{token}` so it always matches the data; a typed number fails the check.
 Each scene takes one sentence. Leave out `outro` to keep the standard ending. Commit the
 file to main, then open **Actions**, **Weekly video**, **Run workflow**, and enter the week's
-Monday in the `week` box. The build uses your captions instead of Claude's and makes a new draft
+Monday in the `week` box. The build uses your script instead of Claude's and makes a new draft
 to approve.
 
 ## Cost

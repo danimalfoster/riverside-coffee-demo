@@ -1,6 +1,6 @@
 # Makes the weekly stats video every Monday and holds it for approval before it goes live.
 #
-#   build    pull last week through the MCP server's code, have Claude write the captions (the
+#   build    pull last week through the MCP server's code, have Claude write the script (the
 #            number check must pass), add the Google voice and the music, render, and upload a
 #            draft to R2. The run summary links the draft.
 #   publish  waits for a reviewer on the "video-approval" environment, then copies the draft to
@@ -101,10 +101,10 @@ jobs:
             exit 1
           fi
 
-      - name: Claude writes the captions
+      - name: Claude writes the script
         run: python video/write_script.py
 
-      - name: Check the captions
+      - name: Check the script
         run: python video/check_script.py
 
       - name: Get the music
@@ -157,7 +157,7 @@ jobs:
             echo
             echo "If it looks right, approve the **publish** job to put it on the blog."
             echo
-            echo "### Captions"
+            echo "### Script"
             python video/check_script.py | tail -n +2
           } >> "$GITHUB_STEP_SUMMARY"
 

@@ -38,7 +38,7 @@ env:
   AWS_DEFAULT_REGION: auto
   AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
   AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
-  R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}   # video/r2_env.sh turns this into R2_ENDPOINT
   R2_PUBLIC_BUCKET: ${{ vars.R2_PUBLIC_BUCKET }}
   R2_PRIVATE_BUCKET: ${{ vars.R2_PRIVATE_BUCKET }}
   R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
@@ -69,6 +69,9 @@ jobs:
             echo "::error::Missing secrets or variables:$missing. See docs/weekly-video.md."
             exit 1
           fi
+
+      - name: Set up R2
+        run: bash video/r2_env.sh
 
       - uses: actions/setup-python@v5
         with:
@@ -160,6 +163,9 @@ jobs:
     environment: video-approval   # a reviewer has to approve before this runs
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up R2
+        run: bash video/r2_env.sh
 
       - uses: actions/download-artifact@v4
         with:

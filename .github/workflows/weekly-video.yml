@@ -110,7 +110,12 @@ jobs:
       - name: Get the music
         run: |
           mkdir -p video/public/music
-          if ! aws s3 cp "s3://$R2_PRIVATE_BUCKET/music/background.mp3" video/public/music/background.mp3 \
+          # Find music/background.mp3 whatever its capitalization (the dashboard makes it easy to
+          # create a "Music" folder by mistake).
+          key=$(aws s3api list-objects-v2 --bucket "$R2_PRIVATE_BUCKET" --query 'Contents[].Key' \
+                  --output text --endpoint-url "$R2_ENDPOINT" 2>/dev/null \
+                | tr '\t' '\n' | grep -ix 'music/background.mp3' | head -n 1 || true)
+          if [ -z "$key" ] || ! aws s3 cp "s3://$R2_PRIVATE_BUCKET/$key" video/public/music/background.mp3 \
               --endpoint-url "$R2_ENDPOINT" --only-show-errors; then
             # Show what the token can see, so a wrong bucket, scope, or path is easy to spot.
             for bucket in "$R2_PRIVATE_BUCKET" "$R2_PUBLIC_BUCKET"; do

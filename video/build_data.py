@@ -27,6 +27,17 @@ from mcp_server import server as data  # noqa: E402  (the same read-only tool th
 
 OUTPUT = HERE / "public" / "week.json"
 TREND_WEEKS = 13
+# Smallest change worth mentioning in the voiceover, as a fraction (0.02 = 2%). Chain-wide weekly
+# numbers move less than single stores or categories, so their bar is lower.
+NOTABLE = {
+    "revenue_wow": 0.02,
+    "revenue_yoy": 0.05,
+    "orders_wow": 0.02,
+    "ticket_wow": 0.02,
+    "top_store_change": 0.05,
+    "bottom_store_change": 0.05,
+    "mover_category_change": 0.03,
+}
 
 
 def query(sql: str) -> list[dict]:
@@ -180,6 +191,19 @@ def build(week: dt.date) -> dict:
         "rush_window": f"{hour_label(rush_hour).split()[0]} to {hour_label(rush_hour + 2)}",
         "rush_share": f"{rush_orders / hour_total * 100:.0f}%",
     }
+    # Which changes are big enough to say out loud. The script may only use a change token whose
+    # *_notable flag is "yes" (check_script.py enforces it); small moves get "about flat" or nothing.
+    raw_changes = {
+        "revenue_wow": revenue_wow,
+        "revenue_yoy": revenue_yoy,
+        "orders_wow": orders_wow,
+        "ticket_wow": change(ticket, ticket_prior),
+        "top_store_change": top["change"],
+        "bottom_store_change": bottom["change"],
+        "mover_category_change": mover["change"],
+    }
+    for name, value in raw_changes.items():
+        tokens[f"{name}_notable"] = "yes" if value is not None and abs(value) >= NOTABLE[name] else "no"
 
     return {
         "week_start": week.isoformat(),

@@ -182,24 +182,28 @@ the Actions tab shows a button to turn it back on.
 
 ## Weekly stats video
 
-`video/` makes a video of about a minute on last week's key numbers, with captions and a voiceover.
+`video/` makes a video of about 45 seconds on last week's key numbers, with a voiceover and no
+on-screen captions.
 `.github/workflows/weekly-video.yml` makes one every Monday and holds it for approval (below).
 
 1. `video/build_data.py` pulls the week through the MCP server's `run_query` tool (the same
    read-only code the chatbot uses) and writes `video/public/week.json`. It counts orders the same
    way as the weekly HTML report, so the two always agree.
 2. `video/write_script.py` has Claude (through the Claude API) write `video/script.json`, the
-   captions for each scene. It isn't allowed to type numbers: every number is a `{token}` that's
-   filled in from `week.json`. If a draft breaks a rule, Claude gets one more try; a second miss
-   stops the run. The closing caption is fixed.
-3. `video/check_script.py` fails if a caption uses a token that doesn't exist, has a digit outside
-   a token, or was written for a different week.
-4. `video/build_audio.py` reads each checked caption out loud with a Google Cloud Chirp 3 HD voice
-   and saves one clip per caption. Each clip's length sets how long its caption stays up. A video
-   is about 800 characters, well inside Google's free tier. Setup is in
+   one sentence the voice says for each scene. It isn't allowed to type numbers: every number is a
+   `{token}` that's filled in from `week.json`. It only mentions a percentage change that's big
+   enough to matter (2% for chain-wide weekly numbers, 3% for categories, 5% for stores and year
+   over year). If a draft breaks a rule, Claude gets one more try; a second miss stops the run.
+   The closing line is fixed. To change a week's wording, see `docs/weekly-video.md`.
+3. `video/check_script.py` fails if a line uses a token that doesn't exist, has a digit outside
+   a token, mentions a change that's too small, puts "fell" or "rose" before a signed number, or
+   was written for a different week.
+4. `video/build_audio.py` reads each checked line out loud with a Google Cloud Chirp 3 HD voice
+   and saves one clip per line. Each clip's length sets how long its scene lasts. A video is
+   about 600 characters, well inside Google's free tier. Setup is in
    [docs/voiceover.md](docs/voiceover.md); Windows' built-in voices still work with
    `--engine windows`.
-5. Remotion (React for video) renders the scenes, captions, voiceover, and a quiet Pixabay music
+5. Remotion (React for video) renders the scenes, voiceover, and a quiet Pixabay music
    track to an MP4. Charts start at zero, and the counters always land on the exact text from
    `week.json`.
 
@@ -220,8 +224,8 @@ individuals; companies of four or more people need a license.
 
 The weekly workflow runs at 11:00 UTC, after the nightly refresh has loaded Sunday. It does the
 five steps above on GitHub Actions, uploads the video to Cloudflare R2 as a draft, and stops at an
-approval gate. GitHub emails the reviewer; the run's summary page has the draft's link and every
-caption. Approving the **publish** job copies the draft to `videos/` and updates
+approval gate. GitHub emails the reviewer; the run's summary page has the draft's link and the
+script. Approving the **publish** job copies the draft to `videos/` and updates
 `videos/latest.json`, which the blog reads, so publishing doesn't rebuild the blog. Rejecting it
 leaves nothing live.
 

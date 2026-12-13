@@ -5,7 +5,9 @@ Claude writes script.json, but it isn't allowed to type numbers. Each caption ma
   - a caption uses a token that week.json doesn't have,
   - a caption has a digit anywhere outside a token,
   - the script was written for a different week than week.json,
-  - a scene is missing or unknown, or a caption has an em dash (house style).
+  - a scene is missing or unknown, or a caption has an em dash (house style),
+  - a change token is used when its *_notable flag in week.json is "no" (too small to mention),
+  - a direction word comes right before a signed token ("fell -9.5%" reads "fell minus").
 
 Usage:
     .venv\\Scripts\\python video\\check_script.py
@@ -21,6 +23,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCENES = ["title", "kpis", "trend", "stores", "categories", "rush", "outro"]
 TOKEN = re.compile(r"\{([a-z_]+)\}")
+DIRECTION = re.compile(
+    r"\b(fell|fall|falls|rose|rise|rises|grew|grow|dropped|drop|declined|decline|increased|decreased|"
+    r"up|down|gained|lost|slipped|climbed|jumped)\s+(?:by\s+|about\s+)?\{([a-z_]+)\}",
+    re.IGNORECASE,
+)
 
 
 def problems(script: dict, week: dict) -> list[str]:
@@ -42,6 +49,12 @@ def problems(script: dict, week: dict) -> list[str]:
             bare = TOKEN.sub("", caption)
             if re.search(r"\d", bare):
                 found.append(f"{name}: number typed outside a token: {caption!r}")
+            for token in TOKEN.findall(caption):
+                if week["tokens"].get(f"{token}_notable") == "no":
+                    found.append(f"{name}: {{{token}}} is too small to mention: {caption!r}")
+            for word, token in DIRECTION.findall(caption):
+                if str(week["tokens"].get(token, "")).startswith(("+", "-")):
+                    found.append(f"{name}: '{word}' before signed {{{token}}} reads twice: {caption!r}")
             if "—" in caption:
                 found.append(f"{name}: em dash in {caption!r}")
     return found
@@ -56,7 +69,7 @@ def main() -> None:
         for p in found:
             print(f"  - {p}")
         sys.exit(1)
-    print("Script check passed. Captions as they'll appear:")
+    print("Script check passed. The voiceover will say:")
     for name in SCENES:
         for caption in script["scenes"][name]:
             print(f"  [{name}] {TOKEN.sub(lambda m: week['tokens'][m.group(1)], caption)}")

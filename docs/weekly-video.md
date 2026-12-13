@@ -12,10 +12,10 @@ on the free tier.
 
 1. In the Cloudflare dashboard, open **R2 Object Storage** and turn it on.
 2. Create two buckets:
-   - `riverside-videos`: the videos people watch. Under **Settings**, then **Public access**,
-     either connect a custom domain (such as `videos.louisvilledataguy.com`, if the domain's DNS
-     is on Cloudflare) or turn on the `r2.dev` URL. Cloudflare limits how much traffic an
-     `r2.dev` URL can take, so a custom domain is better once the blog shows the video.
+   - `riverside-videos`: the videos people watch. Under **Settings**, then **Public
+     Development URL**, choose **Enable** and copy the `https://pub-....r2.dev` address. (A
+     custom domain needs the domain's DNS on Cloudflare; louisvilledataguy.com's is at
+     Namecheap, so this setup uses `r2.dev`.)
    - `riverside-video-private`: the music track. Leave public access off. Pixabay's license lets
      the track be used in videos but not shared as a file on its own.
 3. Upload `video/public/music/background.mp3` to `riverside-video-private` as
@@ -37,9 +37,10 @@ on the free tier.
 5. Optional: under **Settings**, then **Object lifecycle rules**, delete objects with the prefix
    `drafts/` after 30 days, so rejected drafts don't pile up.
 6. Back on the R2 overview page, choose **Manage API tokens**, then **Create API token**:
-   permission **Object Read & Write**, applied to the two buckets only. Copy the
-   **Access Key ID** and **Secret Access Key** (Cloudflare shows the secret once). The
-   **Account ID** is on the R2 overview page.
+   permission **Object Read & Write**, applied to **both** buckets (a missing bucket shows up
+   as `403 Forbidden` in the run). Copy the **Access Key ID** (32 characters) and **Secret
+   Access Key** (64 characters); Cloudflare shows the secret once. Ignore the **Token value**.
+   The **Account ID** (32 characters) is on the R2 overview page under **Account Details**.
 
 ## 2. GitHub Secrets
 
@@ -93,7 +94,7 @@ gh variable set R2_PRIVATE_BUCKET --body riverside-video-private
 ```
 
 ```powershell
-gh variable set R2_PUBLIC_URL --body "https://videos.louisvilledataguy.com"
+gh variable set R2_PUBLIC_URL --body "https://pub-YOUR-ID.r2.dev"
 ```
 
 ## 4. The Approval Step
@@ -108,7 +109,31 @@ To make it fully automatic later, remove the required reviewer. Nothing else cha
 
 Open **Actions**, pick **Weekly video**, and choose **Run workflow**. The **Check setup** step
 names anything that's missing. When the build finishes, the run's summary page has the draft's
-link and its captions. Approve **publish** to make it live, or reject it and nothing goes out.
+link and its script. Approve **publish** to make it live, or reject it and nothing goes out.
+
+## Editing a Week's Script
+
+If a draft's wording needs changes, reject it, then copy the script from the run's summary
+page into `video/scripts/<week start>.json`, for example `video/scripts/2026-12-07.json`:
+
+```json
+{
+  "scenes": {
+    "title": ["Riverside Coffee Co. sales for the week of {week_label}."],
+    "kpis": ["Net revenue was {revenue}, {revenue_wow} week over week."],
+    "trend": ["..."],
+    "stores": ["..."],
+    "categories": ["..."],
+    "rush": ["..."]
+  }
+}
+```
+
+Keep every number as a `{token}` so it always matches the data; a typed number fails the check.
+Each scene takes one sentence. Leave out `outro` to keep the standard ending. Commit the
+file to main, then open **Actions**, **Weekly video**, **Run workflow**, and enter the week's
+Monday in the `week` box. The build uses your script instead of Claude's and makes a new draft
+to approve.
 
 ## Cost
 

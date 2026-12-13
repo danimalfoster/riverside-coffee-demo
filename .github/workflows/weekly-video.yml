@@ -1,6 +1,6 @@
 # Makes the weekly stats video every Monday and holds it for approval before it goes live.
 #
-#   build    pull last week through the MCP server's code, have Claude write the captions (the
+#   build    pull last week through the MCP server's code, have Claude write the script (the
 #            number check must pass), add the Google voice and the music, render, and upload a
 #            draft to R2. The run summary links the draft.
 #   publish  waits for a reviewer on the "video-approval" environment, then copies the draft to
@@ -38,7 +38,7 @@ env:
   AWS_DEFAULT_REGION: auto
   AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
   AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
-  R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+  R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}   # video/r2_env.sh turns this into R2_ENDPOINT
   R2_PUBLIC_BUCKET: ${{ vars.R2_PUBLIC_BUCKET }}
   R2_PRIVATE_BUCKET: ${{ vars.R2_PRIVATE_BUCKET }}
   R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
@@ -70,6 +70,9 @@ jobs:
             exit 1
           fi
 
+      - name: Set up R2
+        run: bash video/r2_env.sh
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -98,17 +101,31 @@ jobs:
             exit 1
           fi
 
-      - name: Claude writes the captions
+      - name: Claude writes the script
         run: python video/write_script.py
 
-      - name: Check the captions
+      - name: Check the script
         run: python video/check_script.py
 
       - name: Get the music
         run: |
           mkdir -p video/public/music
-          aws s3 cp "s3://$R2_PRIVATE_BUCKET/music/background.mp3" video/public/music/background.mp3 \
-            --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          # Find music/background.mp3 whatever its capitalization (the dashboard makes it easy to
+          # create a "Music" folder by mistake).
+          key=$(aws s3api list-objects-v2 --bucket "$R2_PRIVATE_BUCKET" --query 'Contents[].Key' \
+                  --output text --endpoint-url "$R2_ENDPOINT" 2>/dev/null \
+                | tr '\t' '\n' | grep -ix 'music/background.mp3' | head -n 1 || true)
+          if [ -z "$key" ] || ! aws s3 cp "s3://$R2_PRIVATE_BUCKET/$key" video/public/music/background.mp3 \
+              --endpoint-url "$R2_ENDPOINT" --only-show-errors; then
+            # Show what the token can see, so a wrong bucket, scope, or path is easy to spot.
+            for bucket in "$R2_PRIVATE_BUCKET" "$R2_PUBLIC_BUCKET"; do
+              echo "Files the token can list in $bucket:"
+              aws s3api list-objects-v2 --bucket "$bucket" --max-keys 20 --query 'Contents[].Key' \
+                --output text --endpoint-url "$R2_ENDPOINT" 2>&1 | tail -n 3 || true
+            done
+            echo "::error::Couldn't download music/background.mp3 from $R2_PRIVATE_BUCKET. See docs/weekly-video.md, step 1."
+            exit 1
+          fi
 
       - name: Voiceover
         run: python video/build_audio.py
@@ -140,7 +157,7 @@ jobs:
             echo
             echo "If it looks right, approve the **publish** job to put it on the blog."
             echo
-            echo "### Captions"
+            echo "### Script"
             python video/check_script.py | tail -n +2
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -160,6 +177,9 @@ jobs:
     environment: video-approval   # a reviewer has to approve before this runs
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up R2
+        run: bash video/r2_env.sh
 
       - uses: actions/download-artifact@v4
         with:

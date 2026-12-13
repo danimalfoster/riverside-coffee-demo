@@ -30,7 +30,14 @@
     "mover_category": "Cold Drinks",
     "mover_category_change": "-6.7%",
     "rush_window": "7 to 9 a.m.",
-    "rush_share": "29%"
+    "rush_share": "29%",
+    "revenue_wow_notable": "no",
+    "revenue_yoy_notable": "yes",
+    "orders_wow_notable": "no",
+    "ticket_wow_notable": "no",
+    "top_store_change_notable": "yes",
+    "bottom_store_change_notable": "yes",
+    "mover_category_change_notable": "yes"
   },
   "kpis": [
     {

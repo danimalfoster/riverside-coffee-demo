@@ -3,30 +3,25 @@
   "written_by": "Claude (claude-opus-5-5) via the Claude API, from the week's numbers and tokens",
   "scenes": {
     "title": [
-      "Riverside Coffee Co. sales for the week of {week_label}."
+      "Here's how Riverside Coffee Co. did for the week of {week_label}."
     ],
     "kpis": [
-      "Net revenue was {revenue}, {revenue_wow} week over week, so about flat, and {revenue_yoy} year over year.",
-      "Orders came to {orders}, {orders_wow} week over week. The average ticket was {ticket}, {ticket_wow}, slightly lower."
+      "Net revenue came to {revenue}, about flat on the week, and {revenue_yoy} compared with a year ago."
     ],
     "trend": [
-      "Over the last {trend_weeks} weeks, revenue climbed from {trend_start_revenue} in the week of {trend_start_label}.",
-      "It peaked at {trend_high_revenue} in the week of {trend_high_label}, and this week held close to that level at {revenue_short}."
+      "Over {trend_weeks} weeks, revenue climbed from {trend_start_revenue} to a high in the week of {trend_high_label}, then held steady."
     ],
     "stores": [
-      "{stores_up} of Riverside's {store_count} stores grew from the week before.",
-      "{top_store} in the {top_store_region} led at {top_store_change}. {bottom_store}, also in the {bottom_store_region}, fell the most at {bottom_store_change}."
+      "{top_store} led the chain at {top_store_change}, while {bottom_store} had the biggest drop, at {bottom_store_change}."
     ],
     "categories": [
-      "{top_category} remained the biggest category, bringing in {top_category_share} of revenue.",
-      "{mover_category} moved the most, at {mover_category_change}, as cold drinks usually sell less in winter."
+      "{mover_category} moved the most, at {mover_category_change}, since cold drinks usually sell less in winter."
     ],
     "rush": [
-      "The busiest stretch of the day ran from {rush_window}, accounting for {rush_share} of the chain's orders."
+      "The busiest stretch was {rush_window}, bringing in {rush_share} of the day's orders."
     ],
     "outro": [
-      "These numbers were pulled from Snowflake through an MCP server, the same read-only tool behind the Riverside chatbot.",
-      "Claude wrote the script, a Google voice read it, and Remotion turned it into video. All of the data is fake."
+      "These numbers were pulled from Snowflake through an MCP server, and Claude wrote the script. All of the data is fake."
     ]
   }
 }

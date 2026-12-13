@@ -34,6 +34,13 @@ for name in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
     echo "::error::$name (from the R2 secrets) is missing. See docs/weekly-video.md."
     exit 1
   fi
+  # R2 access key IDs are 32 characters and secret access keys are 64.
+  want=32; secret=R2_ACCESS_KEY_ID
+  [ "$name" = AWS_SECRET_ACCESS_KEY ] && want=64 && secret=R2_SECRET_ACCESS_KEY
+  if [ "${#value}" -ne "$want" ]; then
+    echo "::error::$secret should be $want characters but is ${#value}. Copy it again from the R2 API token page and set the secret again."
+    exit 1
+  fi
   echo "::add-mask::$value"
   echo "$name=$value" >> "$GITHUB_ENV"
 done

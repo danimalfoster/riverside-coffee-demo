@@ -1,0 +1,39 @@
+# Visits the Streamlit dashboard every 6 hours so Community Cloud doesn't put it to sleep.
+#
+# Community Cloud sleeps an app after about 12 hours with no visitors, and waking it takes about
+# 45 seconds plus a button click. app/keep_awake.py opens the page in a headless browser (a plain
+# HTTP request doesn't count as a visit) and clicks the wake button if the app is already asleep.
+# No secrets needed: the dashboard is public.
+
+name: Keep dashboard awake
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours, at 17 past the hour
+  workflow_dispatch:         # "Run workflow" button for a manual run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-dashboard-awake
+  cancel-in-progress: true
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          pip install playwright==1.66.0
+          python -m playwright install --with-deps chromium
+
+      - name: Visit the dashboard
+        run: python app/keep_awake.py

@@ -7,6 +7,10 @@ more try; if that fails too, this exits with an error and nothing gets rendered.
 
 The closing caption is fixed, so the "Claude wrote this, the data is fake" note never changes.
 
+To change a week's wording, put the edited captions in video/scripts/<week_start>.json (same
+"scenes" layout as script.json, {tokens} for every number). This uses that file instead of
+asking Claude, after the same checks.
+
 Usage:
     .venv\\Scripts\\python video\\write_script.py        # needs ANTHROPIC_API_KEY in .env
 
@@ -136,9 +140,35 @@ def extra_problems(scenes: dict) -> list[str]:
     return found
 
 
+def use_edited(week: dict) -> bool:
+    """If video/scripts/<week_start>.json exists, use those captions instead of asking Claude.
+
+    The file has the same "scenes" as script.json, with {tokens} for every number. The outro can
+    be left out to keep the standard one. The edited captions get the same checks as Claude's.
+    """
+    path = HERE / "scripts" / f"{week['week_start']}.json"
+    if not path.exists():
+        return False
+    edited = json.loads(path.read_text(encoding="utf-8"))
+    scenes = edited.get("scenes", edited)
+    script = {
+        "week_start": week["week_start"],
+        "written_by": f"Claude ({MODEL}), then edited by hand in video/scripts/{path.name}",
+        "scenes": {**{name: scenes.get(name, []) for name in WRITTEN}, "outro": scenes.get("outro", OUTRO)},
+    }
+    found = problems(script, week) + extra_problems(script["scenes"])
+    if found:
+        sys.exit(f"{path.name} failed the check:\n  " + "\n  ".join(found))
+    (HERE / "script.json").write_text(json.dumps(script, indent=2) + "\n", encoding="utf-8")
+    print(f"Used the edited captions in video/scripts/{path.name}.")
+    return True
+
+
 def main() -> None:
     _load_env()
     week = json.loads((HERE / "public" / "week.json").read_text(encoding="utf-8"))
+    if use_edited(week):
+        return
     client = anthropic.Anthropic()
     messages = [{"role": "user", "content": prompt(week)}]
 

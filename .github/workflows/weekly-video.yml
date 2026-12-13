@@ -110,8 +110,17 @@ jobs:
       - name: Get the music
         run: |
           mkdir -p video/public/music
-          aws s3 cp "s3://$R2_PRIVATE_BUCKET/music/background.mp3" video/public/music/background.mp3 \
-            --endpoint-url "$R2_ENDPOINT" --only-show-errors
+          if ! aws s3 cp "s3://$R2_PRIVATE_BUCKET/music/background.mp3" video/public/music/background.mp3 \
+              --endpoint-url "$R2_ENDPOINT" --only-show-errors; then
+            # Show what the token can see, so a wrong bucket, scope, or path is easy to spot.
+            for bucket in "$R2_PRIVATE_BUCKET" "$R2_PUBLIC_BUCKET"; do
+              echo "Files the token can list in $bucket:"
+              aws s3api list-objects-v2 --bucket "$bucket" --max-keys 20 --query 'Contents[].Key' \
+                --output text --endpoint-url "$R2_ENDPOINT" 2>&1 | tail -n 3 || true
+            done
+            echo "::error::Couldn't download music/background.mp3 from $R2_PRIVATE_BUCKET. See docs/weekly-video.md, step 1."
+            exit 1
+          fi
 
       - name: Voiceover
         run: python video/build_audio.py

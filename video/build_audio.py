@@ -74,6 +74,12 @@ def _dollars(m: re.Match) -> str:
     return said + (f" and {words(cents)} {'cent' if cents == 1 else 'cents'}" if cents else "")
 
 
+MONTHS = {
+    "Jan": "January", "Feb": "February", "Mar": "March", "Apr": "April", "Jun": "June", "Jul": "July",
+    "Aug": "August", "Sep": "September", "Oct": "October", "Nov": "November", "Dec": "December",
+}
+
+
 def speakable(text: str) -> str:
     """Rewrite a caption so the speech engine says it the way a person would.
 
@@ -88,7 +94,9 @@ def speakable(text: str) -> str:
     text = re.sub(r"(\d+(?:\.\d+)?)%", r"\1 percent", text)             # 29%
     for pattern, word in ABBREVIATIONS.items():
         text = re.sub(pattern, word, text)
-    return text.replace(" to Dec ", " to December ").replace("Nov ", "November ")
+    # Short month names before a day ("Sep 7", "Dec 6") are read as the full month.
+    return re.sub(r"\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b\.?(?=\s+\d)",
+                  lambda m: MONTHS[m.group(1)[:3]], text)
 
 
 # ------------------------------------------------------------------ Google (Chirp 3 HD)

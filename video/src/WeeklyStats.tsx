@@ -1,10 +1,10 @@
 // The weekly stats video. Numbers come from public/week.json (built by build_data.py through the
-// MCP server); the words come from script.json (written by Claude, numbers only as {tokens}); the
-// voiceover comes from public/audio (build_audio.py reads the same captions out loud).
+// MCP server); the words come from script.json (written by Claude, numbers only as {tokens}), and the
+// voiceover comes from public/audio (build_audio.py reads the script out loud). There are no
+// on-screen captions: the charts carry the numbers and the voice tells the story.
 import React from 'react';
 import { loadFont } from '@remotion/google-fonts/Inter';
 import { AbsoluteFill, Easing, Html5Audio, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import script from '../script.json';
 import week from '../public/week.json';
 import audio from '../public/audio/audio.json';
 
@@ -16,7 +16,7 @@ type SceneId = (typeof SCENE_IDS)[number];
 const LEAD = 12; // frames of quiet at the start of each scene, so the chart starts moving first
 const GAP = 12; // frames of quiet after each line
 
-// Each caption stays up as long as its voiceover clip, plus a short pause.
+// Each scene lasts as long as its voiceover clips, plus a short pause after each.
 const SCENES = SCENE_IDS.map((id) => {
 	const clips = audio.clips[id].map((c) => ({ file: c.file, frames: Math.ceil(c.seconds * FPS) + GAP }));
 	const tail = id === 'outro' ? FPS : 0; // hold the last card for a second
@@ -50,7 +50,6 @@ const { fontFamily: INTER } = loadFont('normal', { weights: ['400', '500', '600'
 const FONT = `${INTER}, "Segoe UI", Arial, sans-serif`;
 
 const tokens = week.tokens as Record<string, string>;
-const fill = (caption: string) => caption.replace(/\{([a-z_]+)\}/g, (_, key: string) => tokens[key]);
 const sign = (text: string) => (text.startsWith('-') ? C.down : text.startsWith('+') ? C.up : C.muted);
 
 // ------------------------------------------------------------------ shared pieces
@@ -73,43 +72,8 @@ const Heading: React.FC<{ kicker: string; title: string }> = ({ kicker, title })
 	);
 };
 
-const Captions: React.FC<{ lines: string[]; frames: number[] }> = ({ lines, frames }) => {
-	const frame = useCurrentFrame() - LEAD;
-	let i = 0;
-	let start = 0;
-	while (i < lines.length - 1 && frame >= start + frames[i]) {
-		start += frames[i];
-		i += 1;
-	}
-	const each = frames[i];
-	const local = frame - start;
-	const opacity = interpolate(local, [0, 8, each - 6, each], [0, 1, 1, i === lines.length - 1 ? 1 : 0], {
-		extrapolateLeft: 'clamp',
-		extrapolateRight: 'clamp',
-	});
-	return (
-		<div
-			style={{
-				position: 'absolute',
-				left: 120,
-				right: 120,
-				bottom: 56,
-				background: C.ink,
-				color: '#fff',
-				borderRadius: 18,
-				padding: '26px 40px',
-				fontSize: 40,
-				lineHeight: 1.3,
-				opacity,
-			}}
-		>
-			{fill(lines[i])}
-		</div>
-	);
-};
-
 const Stage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-	<div style={{ position: 'absolute', left: 120, right: 120, top: 80, bottom: 240 }}>{children}</div>
+	<div style={{ position: 'absolute', left: 120, right: 120, top: 80, bottom: 90 }}>{children}</div>
 );
 
 // ------------------------------------------------------------------ scenes
@@ -118,7 +82,7 @@ const Title = () => {
 	const p = useEnter(5);
 	const q = useEnter(20);
 	return (
-		<AbsoluteFill style={{ justifyContent: 'center', paddingLeft: 160, paddingBottom: 160 }}>
+		<AbsoluteFill style={{ justifyContent: 'center', paddingLeft: 160 }}>
 			<div style={{ opacity: p, transform: `translateY(${(1 - p) * 30}px)` }}>
 				<div style={{ fontSize: 30, letterSpacing: 5, textTransform: 'uppercase', color: C.accent, fontWeight: 700 }}>
 					Weekly sales in a minute
@@ -355,7 +319,7 @@ const Rush = () => {
 const Outro = () => {
 	const p = useEnter(5);
 	return (
-		<AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', paddingBottom: 200, opacity: p }}>
+		<AbsoluteFill style={{ justifyContent: 'center', alignItems: 'center', opacity: p }}>
 			<div style={{ fontSize: 30, letterSpacing: 5, textTransform: 'uppercase', color: C.accent, fontWeight: 700 }}>
 				Built with Claude and an MCP server
 			</div>
@@ -388,7 +352,6 @@ export const WeeklyStats = () => {
 				const seq = (
 					<Sequence key={s.id} from={from} durationInFrames={s.frames}>
 						<View />
-						<Captions lines={script.scenes[s.id]} frames={s.clips.map((c) => c.frames)} />
 						{s.clips.map((c) => {
 							const el = (
 								<Sequence key={c.file} from={clipFrom} durationInFrames={c.frames}>

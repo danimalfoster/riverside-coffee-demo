@@ -1,7 +1,7 @@
 """Have Claude write the video's captions (script.json) for the week in public/week.json.
 
-Claude sees the week's numbers and the list of {tokens} it may use, and writes one or two short
-captions per scene. It never types a number: every number has to be a token, and check_script.py
+Claude sees the week's numbers and the list of {tokens} it may use, and writes one short
+caption per scene. It never types a number: every number has to be a token, and check_script.py
 rejects anything else. If the first draft fails the check, Claude gets the problems back and one
 more try; if that fails too, this exits with an error and nothing gets rendered.
 
@@ -32,26 +32,28 @@ from check_script import SCENES, problems  # noqa: E402
 
 MODEL = "claude-opus-5-5"
 OUTRO = [
-    "These numbers were pulled from Snowflake through an MCP server, the same read-only tool behind the Riverside chatbot.",
-    "Claude wrote the script, a Google voice read it, and Remotion turned it into video. All of the data is fake.",
+    "These numbers were pulled from Snowflake through an MCP server, and Claude wrote the script. All of the data is fake.",
 ]
 WRITTEN = [s for s in SCENES if s != "outro"]
 
 SCENE_GUIDE = """\
-title: one caption that says which week this covers. Use {week_label}.
-kpis: the headline numbers: net revenue with its week-over-week and year-over-year change, then
-  orders and average ticket.
-trend: what the last {trend_weeks} weeks of net revenue look like on the bar chart.
-stores: how many stores grew, then the best and worst store by change from the week before.
-categories: the biggest category by share of revenue, and the category that moved the most.
+title: which week this covers. Use {week_label}.
+kpis: net revenue, plus whichever of its changes are notable; orders and average ticket only if
+  one of their changes is notable. If nothing moved much, say revenue was about flat.
+trend: the shape of the last {trend_weeks} weeks of net revenue on the bar chart, in one idea.
+stores: the best and worst store, if their changes are notable; otherwise how many stores grew.
+categories: the biggest category by share, or the category that moved the most if that's notable.
 rush: the busiest two hours of the day and their share of orders."""
 
 RULES = """\
 - Every number, date, name of a week, store, or category that comes from the data must be written
   as a {token} from the list. Never type a digit anywhere outside a token, not even "two" spelled
   as a number of weeks when a token exists for it.
-- One or two captions per scene. Each caption is one or two plain sentences, 22 words at most.
-  They're read out loud, so write the way a person talks.
+- Exactly one caption per scene, one plain sentence of 18 words at most. The whole video should
+  run about forty seconds, so pick the one thing worth saying in each scene. It's read out loud,
+  so write the way a person talks.
+- Only mention a percentage change when its *_notable token is "yes". A change marked "no" is too
+  small to be worth saying: leave it out, or say "about flat" with no number.
 - Only say what the numbers show. If a change is negative, say it fell; if it's tiny, don't call it
   strong. Don't invent reasons. You may mention a reason only when the background notes support it
   (for example, cold drinks selling less in winter).
@@ -60,8 +62,10 @@ RULES = """\
   respect, not words to put in a caption.
 - Plain, calm tone. No hype words (soared, crushed, impressive), no exclamation points, no em
   dashes, no questions to the viewer.
-- Signed tokens like {revenue_wow} already start with + or -, so write "{revenue_wow} week over
-  week", not "up {revenue_wow}"."""
+- Signed tokens like {revenue_wow} already start with + or -, and the voice reads them as "plus"
+  and "minus". Never put a direction word (up, down, rose, fell, grew, dropped) right before one:
+  write "had the biggest drop, at {bottom_store_change}", not "fell {bottom_store_change}".
+- Don't start the sentence with a token that's a bare number."""
 
 BACKGROUND = """\
 Riverside Coffee Co. is a made-up Louisville coffee chain with 16 stores in three regions. All data
@@ -91,7 +95,7 @@ def prompt(week: dict) -> str:
     stores = "\n".join(f"  {s['store']} ({s['region']}): {s['text']}" for s in week["stores"])
     cats = "\n".join(f"  {c['category']}: {c['share_text']} of revenue, {c['text']} vs last week"
                      for c in week["categories"])
-    return f"""Write the captions for a one-minute video about last week's sales at Riverside Coffee Co.
+    return f"""Write the voiceover for a forty-second video about last week's sales at Riverside Coffee Co.
 
 Background:
 {BACKGROUND}
@@ -111,7 +115,7 @@ Scenes, in order:
 Rules:
 {RULES}
 
-Return JSON with one array of captions per scene."""
+Return JSON with a one-item array per scene."""
 
 
 def draft(client: anthropic.Anthropic, messages: list[dict]) -> tuple[dict, str]:
@@ -132,10 +136,10 @@ def extra_problems(scenes: dict) -> list[str]:
     found = []
     for name in WRITTEN:
         captions = scenes.get(name, [])
-        if not 1 <= len(captions) <= 2:
-            found.append(f"{name}: needs one or two captions, got {len(captions)}")
+        if len(captions) != 1:
+            found.append(f"{name}: needs exactly one caption, got {len(captions)}")
         for caption in captions:
-            if len(caption.split()) > 26:  # a little slack over the 22 asked for
+            if len(caption.split()) > 21:  # a little slack over the 18 asked for
                 found.append(f"{name}: caption is too long ({len(caption.split())} words): {caption!r}")
     return found
 

@@ -1,0 +1,22 @@
+{
+  "scenes": {
+    "title": [
+      "This is a look at Riverside Coffee Co. sales for the week of {week_label}."
+    ],
+    "kpis": [
+      "Net revenue was {revenue}, about flat from last week and {revenue_yoy} compared with the same week last year."
+    ],
+    "trend": [
+      "Over the last {trend_weeks} weeks, revenue grew from {trend_start_revenue} in the week of {trend_start_label} to a high of {trend_high_revenue} this week."
+    ],
+    "stores": [
+      "{top_store} in the {top_store_region} led the chain at {top_store_change}, while {bottom_store} had the biggest drop, at {bottom_store_change}."
+    ],
+    "categories": [
+      "{top_category} was the biggest category at {top_category_share} of revenue, and {mover_category} moved the most, at {mover_category_change}."
+    ],
+    "rush": [
+      "The busiest stretch was {rush_window}, which brought in {rush_share} of the day's orders."
+    ]
+  }
+}

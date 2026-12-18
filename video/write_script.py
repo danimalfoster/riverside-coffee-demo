@@ -65,7 +65,9 @@ RULES = """\
 - Signed tokens like {revenue_wow} already start with + or -, and the voice reads them as "plus"
   and "minus". Never put a direction word (up, down, rose, fell, grew, dropped) right before one:
   write "had the biggest drop, at {bottom_store_change}", not "fell {bottom_store_change}".
-- Don't start the sentence with a token that's a bare number."""
+- Don't start the sentence with a token that's a bare number.
+- {trend_start_label} and {trend_high_label} are the Mondays that weeks start on, so always write
+  "the week of {trend_start_label}", never "in {trend_start_label}" or "a {trend_high_label} high"."""
 
 BACKGROUND = """\
 Riverside Coffee Co. is a made-up Louisville coffee chain with 16 stores in three regions. All data

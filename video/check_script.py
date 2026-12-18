@@ -7,7 +7,8 @@ Claude writes script.json, but it isn't allowed to type numbers. Each caption ma
   - the script was written for a different week than week.json,
   - a scene is missing or unknown, or a caption has an em dash (house style),
   - a change token is used when its *_notable flag in week.json is "no" (too small to mention),
-  - a direction word comes right before a signed token ("fell -9.5%" reads "fell minus").
+  - a direction word comes right before a signed token ("fell -9.5%" reads "fell minus"),
+  - a week's start date isn't introduced as "the week of" ("in Sep 14" reads like a month).
 
 Usage:
     .venv\\Scripts\\python video\\check_script.py
@@ -28,6 +29,8 @@ DIRECTION = re.compile(
     r"up|down|gained|lost|slipped|climbed|jumped)\s+(?:by\s+|about\s+)?\{([a-z_]+)\}",
     re.IGNORECASE,
 )
+# Tokens that hold the Monday a week starts on. Said alone they sound like a single day.
+WEEK_DATES = ("trend_start_label", "trend_high_label")
 
 
 def problems(script: dict, week: dict) -> list[str]:
@@ -55,6 +58,10 @@ def problems(script: dict, week: dict) -> list[str]:
             for word, token in DIRECTION.findall(caption):
                 if str(week["tokens"].get(token, "")).startswith(("+", "-")):
                     found.append(f"{name}: '{word}' before signed {{{token}}} reads twice: {caption!r}")
+            for token in WEEK_DATES:
+                for m in re.finditer(r"\{" + token + r"\}", caption):
+                    if not re.search(r"\bweek of\s*$", caption[: m.start()], re.IGNORECASE):
+                        found.append(f"{name}: write 'the week of {{{token}}}', not just the date: {caption!r}")
             if "—" in caption:
                 found.append(f"{name}: em dash in {caption!r}")
     return found
